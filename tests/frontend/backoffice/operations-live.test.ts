@@ -7,14 +7,19 @@ import {
   alertDetail,
   applyAlertEvent,
   applyAlertSnapshot,
+  bannerAlerts,
   describeAlertsError,
   dismissResumed,
   durationLabel,
+  finishBannerExit,
   isOperationalAlert,
   listOperationalAlerts,
+  reconcileBannerRows,
   resumedCopy,
   sortedOpenAlerts,
   unacknowledgedCount,
+  type AlertsState,
+  type BannerRow,
   type OperationalAlert,
 } from "@/lib/operations-live";
 import { ApiError } from "@/lib/api-client";
@@ -124,6 +129,101 @@ describe("the alerts state", () => {
 
     expect(sortedOpenAlerts(state).map((item) => item.alert_id.slice(-1))).toEqual(["3", "2", "1"]);
     expect(unacknowledgedCount(state)).toBe(3);
+  });
+});
+
+describe("the banner under the header", () => {
+  const detectedAt = (minute: number) => `2026-11-30T10:${String(minute).padStart(2, "0")}:00Z`;
+  const withAlerts = (...items: OperationalAlert[]): AlertsState =>
+    applyAlertSnapshot(EMPTY_ALERTS, items, []);
+  const ids = (rows: readonly BannerRow[]) => rows.map((row) => row.alert.alert_id.slice(-1));
+
+  it("marks the state loaded once the snapshot is read, and keeps it through events", () => {
+    expect(EMPTY_ALERTS.loaded).toBe(false);
+    const state = withAlerts(alert(1));
+    expect(state.loaded).toBe(true);
+    expect(applyAlertEvent(state, { event: ACTIVITY_RESUMED, alert: resolved(1) }).loaded).toBe(true);
+    expect(applyAlertEvent(state, { event: ALERT_ACKNOWLEDGED, alert: acknowledged(1) }).loaded).toBe(true);
+  });
+
+  it("lists only what nobody acknowledged yet, the newest at the top whatever its severity", () => {
+    const state = withAlerts(
+      alert(1, { severity: "critical", detected_at: detectedAt(1) }),
+      alert(2, { detected_at: detectedAt(3) }),
+      { ...acknowledged(3), detected_at: detectedAt(9) },
+      alert(4, { detected_at: detectedAt(2) }),
+    );
+
+    expect(bannerAlerts(state).map((item) => item.alert_id.slice(-1))).toEqual(["2", "4", "1"]);
+    // The alerts page keeps every open alert, the acknowledged one included, in its own order.
+    expect(sortedOpenAlerts(state).map((item) => item.alert_id.slice(-1))).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("puts a new alert at the top, opening in only once the page has loaded", () => {
+    const first = withAlerts(alert(1, { detected_at: detectedAt(1) }));
+    const loading = reconcileBannerRows([], bannerAlerts(first), first, false);
+    expect(loading).toEqual([{ alert: alert(1, { detected_at: detectedAt(1) }), enter: false, exit: null }]);
+
+    const later = applyAlertEvent(first, {
+      event: INACTIVITY_DETECTED,
+      alert: alert(2, { detected_at: detectedAt(5) }),
+    });
+    const rows = reconcileBannerRows(loading, bannerAlerts(later), later, true);
+    expect(ids(rows)).toEqual(["2", "1"]);
+    expect(rows.map((row) => row.enter)).toEqual([true, false]);
+  });
+
+  it("keeps an acknowledged alert in place, with its latest copy, while it slides away", () => {
+    const state = withAlerts(
+      alert(1, { detected_at: detectedAt(1) }),
+      alert(2, { detected_at: detectedAt(2) }),
+      alert(3, { detected_at: detectedAt(3) }),
+    );
+    const rows = reconcileBannerRows([], bannerAlerts(state), state, true);
+    const next = applyAlertEvent(state, {
+      event: ALERT_ACKNOWLEDGED,
+      alert: { ...acknowledged(2), detected_at: detectedAt(2) },
+    });
+    const leaving = reconcileBannerRows(rows, bannerAlerts(next), next, true);
+
+    expect(ids(leaving)).toEqual(["3", "2", "1"]);
+    expect(leaving.map((row) => row.exit)).toEqual([null, "acknowledged", null]);
+    expect(leaving[1].alert.acknowledged_by).toBe("ana.whitfield@trackflow.com");
+
+    const settled = finishBannerExit(leaving, alert(2).alert_id);
+    expect(ids(settled)).toEqual(["3", "1"]);
+  });
+
+  it("lets an alert leave quietly when it resolves or a newer one pushes it past the limit", () => {
+    const state = withAlerts(alert(1, { detected_at: detectedAt(1) }), alert(2, { detected_at: detectedAt(2) }));
+    const rows = reconcileBannerRows([], bannerAlerts(state).slice(0, 2), state, true);
+
+    const resolvedState = applyAlertEvent(state, { event: ACTIVITY_RESUMED, alert: resolved(1) });
+    expect(reconcileBannerRows(rows, bannerAlerts(resolvedState), resolvedState, true).map((row) => row.exit)).toEqual([
+      null,
+      "quiet",
+    ]);
+
+    const crowded = applyAlertEvent(state, {
+      event: INACTIVITY_DETECTED,
+      alert: alert(3, { detected_at: detectedAt(3) }),
+    });
+    const pushed = reconcileBannerRows(rows, bannerAlerts(crowded).slice(0, 2), crowded, true);
+    expect(ids(pushed)).toEqual(["3", "2", "1"]);
+    expect(pushed.map((row) => row.exit)).toEqual([null, null, "quiet"]);
+  });
+
+  it("shows a leaving row again if it comes back into view before its exit has played", () => {
+    const state = withAlerts(alert(1, { detected_at: detectedAt(1) }), alert(2, { detected_at: detectedAt(2) }));
+    const leaving: BannerRow[] = [
+      { alert: alert(2, { detected_at: detectedAt(2) }), enter: false, exit: null },
+      { alert: alert(1, { detected_at: detectedAt(1) }), enter: false, exit: "quiet" },
+    ];
+
+    const back = reconcileBannerRows(leaving, bannerAlerts(state), state, true);
+    expect(back.map((row) => row.exit)).toEqual([null, null]);
+    // Its exit finishing late drops nothing.
+    expect(finishBannerExit(back, alert(1).alert_id)).toEqual(back);
   });
 });
 

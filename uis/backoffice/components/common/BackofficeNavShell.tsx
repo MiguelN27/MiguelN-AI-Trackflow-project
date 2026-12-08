@@ -12,6 +12,7 @@ import {
   homeFor,
   type NavSection,
   sectionsFor,
+  WEBSITE_URL,
 } from "@/lib/navigation";
 import type { UserRole } from "@/types/auth";
 
@@ -284,6 +285,26 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                           <li key={link.href}>{navLink(link.href, link.label, "w-full")}</li>
                         ))}
                         <li className="mt-1 border-t border-[color:var(--border-soft)] pt-1">
+                          {/* A separate app: a plain anchor, same tab, like the website's link here. */}
+                          <a
+                            href={WEBSITE_URL}
+                            onClick={close}
+                            className={`flex w-full items-center justify-between gap-1.5 ${linkBase} ${linkIdle}`}
+                          >
+                            Main website
+                            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5">
+                              <path
+                                d="M6 3h7v7M13 3L4 12"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.6"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </a>
+                        </li>
+                        <li>
                           <button
                             type="button"
                             onClick={() => {

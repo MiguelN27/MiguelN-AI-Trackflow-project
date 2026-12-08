@@ -135,9 +135,14 @@ export type AlertsState = {
   open: Record<string, OperationalAlert>;
   /** Alerts that resolved in this tab, newest first: the brief "activity resumed" notice. */
   resumed: OperationalAlert[];
+  /**
+   * Whether `GET /operations/alerts` has been read once. Before that, an alert drawn is one
+   * that was already open when the page loaded, not one that just arrived.
+   */
+  loaded: boolean;
 };
 
-export const EMPTY_ALERTS: AlertsState = { open: {}, resumed: [] };
+export const EMPTY_ALERTS: AlertsState = { open: {}, resumed: [], loaded: false };
 const MAX_RESUMED = 5;
 
 /** One live event folded into the state. Idempotent: the same event twice changes nothing. */
@@ -147,7 +152,11 @@ export function applyAlertEvent(state: AlertsState, update: AlertUpdate): Alerts
     if (!(alert.alert_id in state.open)) return state;
     const { [alert.alert_id]: _closed, ...open } = state.open;
     void _closed;
-    return { open, resumed: [alert, ...state.resumed.filter((item) => item.alert_id !== alert.alert_id)].slice(0, MAX_RESUMED) };
+    return {
+      ...state,
+      open,
+      resumed: [alert, ...state.resumed.filter((item) => item.alert_id !== alert.alert_id)].slice(0, MAX_RESUMED),
+    };
   }
   const current = state.open[alert.alert_id];
   // An older copy (no acknowledgement yet) never overwrites a newer one.
@@ -161,7 +170,7 @@ export function applyAlertEvent(state: AlertsState, update: AlertUpdate): Alerts
  */
 export function applyAlertSnapshot(state: AlertsState, snapshot: OperationalAlert[], since: AlertUpdate[]): AlertsState {
   const open = Object.fromEntries(snapshot.filter((alert) => alert.status === "open").map((alert) => [alert.alert_id, alert]));
-  return since.reduce(applyAlertEvent, { ...state, open });
+  return since.reduce(applyAlertEvent, { ...state, open, loaded: true });
 }
 
 export function dismissResumed(state: AlertsState, alertId: string): AlertsState {
@@ -179,6 +188,74 @@ export function sortedOpenAlerts(state: AlertsState): OperationalAlert[] {
 
 export function unacknowledgedCount(state: AlertsState): number {
   return Object.values(state.open).filter((alert) => !alert.acknowledged_at).length;
+}
+
+function newestFirst(a: OperationalAlert, b: OperationalAlert): number {
+  return Date.parse(b.detected_at) - Date.parse(a.detected_at) || a.alert_id.localeCompare(b.alert_id);
+}
+
+/**
+ * What the banner under the header lists: the open alerts nobody has acknowledged yet, newest
+ * first, so a new alert always lands at the top. An acknowledged alert leaves the banner for
+ * every member of staff at once (the stream carries the acknowledgement to every tab) and stays
+ * on the alerts page, which keeps its own order (`sortedOpenAlerts`).
+ */
+export function bannerAlerts(state: AlertsState): OperationalAlert[] {
+  return Object.values(state.open)
+    .filter((alert) => !alert.acknowledged_at)
+    .sort(newestFirst);
+}
+
+// --- Banner rows -----------------------------------------------------------------------------------
+
+/**
+ * Why a row is leaving the banner. Only an acknowledgement slides away: an alert pushed past
+ * the banner's limit by a newer one, or whose activity resumed, leaves quietly.
+ */
+export type BannerExit = "acknowledged" | "quiet";
+
+export type BannerRow = {
+  alert: OperationalAlert;
+  /** Opens in when first drawn: it arrived, or came into view, after the first load. */
+  enter: boolean;
+  /** Set while the row plays its way out; null while it is shown. */
+  exit: BannerExit | null;
+};
+
+/**
+ * The banner's rows after a change: the alerts to show (`bannerAlerts`, already limited), plus
+ * every row that has just left them, kept in place until its exit has played
+ * (`finishBannerExit`). A leaving row carries the alert's latest copy, so an acknowledged one
+ * reads as acknowledged on its way out. A row that comes back into view while leaving (an alert
+ * above it went away) is shown again where it stands.
+ *
+ * `animateArrivals` is false until the first snapshot was read, so alerts that were already
+ * open when the page loaded appear without motion.
+ */
+export function reconcileBannerRows(
+  rows: readonly BannerRow[],
+  shown: readonly OperationalAlert[],
+  state: AlertsState,
+  animateArrivals: boolean,
+): BannerRow[] {
+  const shownIds = new Set(shown.map((alert) => alert.alert_id));
+  const previous = new Map(rows.map((row) => [row.alert.alert_id, row]));
+  const next: BannerRow[] = shown.map((alert) => {
+    const row = previous.get(alert.alert_id);
+    return { alert, enter: row ? row.enter : animateArrivals, exit: null };
+  });
+  for (const row of rows) {
+    if (shownIds.has(row.alert.alert_id)) continue;
+    const latest = state.open[row.alert.alert_id] ?? row.alert;
+    const exit = row.exit ?? (latest.acknowledged_at ? "acknowledged" : "quiet");
+    next.push({ alert: latest, enter: row.enter, exit });
+  }
+  return next.sort((a, b) => newestFirst(a.alert, b.alert));
+}
+
+/** Drops a row whose exit has played. A row shown again meanwhile is kept. */
+export function finishBannerExit(rows: readonly BannerRow[], alertId: string): BannerRow[] {
+  return rows.filter((row) => row.alert.alert_id !== alertId || row.exit === null);
 }
 
 // --- Copy ----------------------------------------------------------------------------------------------
