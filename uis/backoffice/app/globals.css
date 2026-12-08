@@ -491,3 +491,87 @@ a {
     background-color: color-mix(in srgb, var(--brand-accent) 10%, transparent);
   }
 }
+
+/*
+ * Operational alerts banner (components/operations/OperationalAlertBanner.tsx).
+ *
+ * The banner opens and closes with its content instead of pushing the page by a
+ * jump: a one-track grid animated between 1fr and 0fr (the child clips, and the
+ * padding sits one level further in so it shrinks too). It opens from 0fr when a
+ * live alert creates it, and closes once its last row has slid away; the row's own exit
+ * (Web Animations, in the component) sets the closing delay. Reduced motion: it
+ * opens and closes at once.
+ */
+.alert-banner {
+  display: grid;
+  grid-template-rows: 1fr;
+  /* The row's own gap closes on the same curve (EASE_CLOSE): an exponential one reads as a snap. */
+  transition: grid-template-rows 280ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.alert-banner[data-closing="true"] {
+  grid-template-rows: 0fr;
+}
+
+/* Only when a live arrival creates it: alerts already open on page load appear at once. */
+@starting-style {
+  .alert-banner[data-opening] {
+    grid-template-rows: 0fr;
+  }
+}
+
+.alert-banner > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/*
+ * The check of "Acknowledged" drawing itself, the confirmation before the row
+ * slides away. Reduced motion shows the finished check.
+ */
+@keyframes alert-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.alert-ack-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: alert-check-draw 200ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-banner {
+    transition: none;
+  }
+
+  /* No closing glide: the banner stays open until its last row has faded, then goes. */
+  .alert-banner[data-closing="true"] {
+    grid-template-rows: 1fr;
+  }
+
+  .alert-ack-check {
+    animation: none;
+  }
+}
+
+/*
+ * The page takes focus (programmatically, tabindex -1) when the last alert a keyboard
+ * user acknowledged leaves the banner; a ring around the whole page would mislead.
+ */
+main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/*
+ * While the banner's rows move (and a short while after), their buttons ignore the
+ * pointer: the next alert's Acknowledge slides under the spot just clicked, and a double
+ * click must not acknowledge it too. Keyboard activation is unaffected.
+ */
+.alert-banner [data-settling] button {
+  pointer-events: none;
+}
