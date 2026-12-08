@@ -2,7 +2,7 @@
 
 Ticket SEC-114: "The agent passed every functional test but failed every abuse test. We need the protection harness before we expose it to real users." This document describes that harness and how each acceptance criterion was tested. The live results are in [`harness-evidence.md`](harness-evidence.md).
 
-The agent protected here is the **same** one built in Milestones 7 and 8: the LangGraph graph in `services/agent/`, which answers from the knowledge base (RAG), reads tickets and stock through the TrackFlow MCP server, and proposes team memories (MEM-092). [`engineering-briefing.md`](../../engineering-briefing.md) names it: Valentina Cruz's first-line CX agent, for B2B brands and B2C recipients in the United States and Spain. No second agent was created.
+The agent protected here is the **same** one built in Milestones 7 and 8: the LangGraph graph in `services/agent/`, which answers from the knowledge base (RAG), reads tickets and stock through the TrackFlow MCP server, and proposes team memories (MEM-092). [`engineering-briefing.md`](../../contexts/engineering-briefing.md) names it: Valentina Cruz's first-line CX agent, for B2B brands and B2C recipients in the United States and Spain. No second agent was created.
 
 ## The three criteria, and what answers each
 

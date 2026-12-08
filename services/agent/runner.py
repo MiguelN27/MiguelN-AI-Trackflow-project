@@ -345,7 +345,7 @@ def run_agent(
         "run_id": run_id,
         "conversation_id": conversation_id,
         "user_id": user_id,
-        "session": session_state(session.audience, owned_orders(session)),
+        "session": session_state(session.audience, owned_orders(session), session.language),
     }
     if pending is not None:
         graph_input["pending_proposal"] = pending.to_state()

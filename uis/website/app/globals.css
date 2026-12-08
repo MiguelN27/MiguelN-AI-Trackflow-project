@@ -323,3 +323,14 @@ a {
     transform: perspective(28rem) rotateX(0deg);
   }
 }
+
+/*
+ * Tracky's chat panel rising out of its bubble. Used only behind `motion-safe:`,
+ * so reduced motion shows the panel at once.
+ */
+@keyframes tracky-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.98);
+  }
+}

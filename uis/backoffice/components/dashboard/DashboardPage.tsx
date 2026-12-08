@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useSession } from "@/components/auth/AuthProvider";
 import { BackofficeConsoleBeacon } from "@/components/BackofficeConsoleBeacon";
@@ -23,10 +25,11 @@ const ROLE_LABEL = { admin: "administrator", manager: "manager", user: "customer
  * access rule, so every module a staff member may open is one click from here.
  */
 export function DashboardPage() {
+  const { t: i18n } = useI18n();
   const { user } = useSession();
   const { live } = useRfpLive();
   const { alerts } = useOperationalAlerts();
-  const sections = sectionsFor(user?.role ?? null);
+  const sections = sectionsFor(user?.role ?? null, i18n.navigation);
   const counts: Record<string, number> = {
     [RFP_PATH]: live.unseen.length,
     [OPERATIONS_PATH]: unacknowledgedCount(alerts),
@@ -41,13 +44,13 @@ export function DashboardPage() {
 
       <header className="border-b border-[color:var(--border-soft)] pb-6">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
-          TrackFlow backoffice
+          {i18n.modules.backofficeName}
         </p>
         <h1 className="mt-2 text-3xl font-semibold leading-tight text-[color:var(--foreground)] md:text-4xl">
-          {name ? `Welcome, ${name}` : "Welcome"}
+          {name ? `Welcome, ${name}` : i18n.modules.welcome}
         </h1>
         <p className="mt-2 max-w-3xl text-base text-slate-600">
-          Every module of the platform, grouped by the team that uses it.
+          {i18n.modules.allModules}
           {user ? ` You are signed in as ${ROLE_LABEL[user.role]}.` : null}
         </p>
       </header>
@@ -103,7 +106,7 @@ export function DashboardPage() {
       </div>
 
       <aside className="mt-8 rounded-2xl border border-dashed border-[color:var(--border-soft)] px-5 py-4 text-sm text-slate-600">
-        <span className="font-semibold text-[color:var(--foreground)]">Company baseline: </span>
+        <span className="font-semibold text-[color:var(--foreground)]">{i18n.modules.companyBaseline} </span>
         Reverse Logistics returns are {RETURNS_SHARE_MIN_PERCENT}–{RETURNS_SHARE_MAX_PERCENT}% of
         total volume depending on client and country (midpoint {RETURNS_MIDPOINT_PERCENT}%).
       </aside>

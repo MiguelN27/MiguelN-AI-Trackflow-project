@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
 import { TelemetryTracker } from "@/components/telemetry/TelemetryTracker";
+import { LocaleProvider } from "@/components/i18n/LocaleProvider";
+import { getLocale, getMessages } from "@/lib/i18n/server";
 
 // One variable family for the whole world: its width axis gives the board's
 // condensed signage voice and the normal-width UI text (DESIGN.md).
@@ -11,25 +13,28 @@ const archivo = Archivo({
   axes: ["wdth"],
 });
 
-export const metadata: Metadata = {
-  title: "TrackFlow Backoffice",
-  description: "Internal operations workspace for TrackFlow teams, including the supplier directory.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { common } = await getMessages();
+  return { title: common.siteTitle, description: common.siteDescription };
+}
 
 /**
  * Shell only. Navigation lives in `app/(protected)/layout.tsx` because it is
  * session-aware, and the sign-in and registration screens render without it.
  */
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang={locale} className={archivo.variable}>
       <body className="min-h-screen text-[color:var(--foreground)]">
-        <TelemetryTracker />
-        {children}
+        <LocaleProvider initialLocale={locale}>
+          <TelemetryTracker />
+          {children}
+        </LocaleProvider>
       </body>
     </html>
   );

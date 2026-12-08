@@ -1,6 +1,6 @@
 # Agent memory: learning from interaction, with the user's consent (MEM-092)
 
-Ticket **MEM-092** (Milestone 8, Part 1). The rules come from [`memory-briefing.md`](../../memory-briefing.md). The agent is the same LangGraph agent as before ([agent-graph.md](agent-graph.md)): it reads tickets and stock through the MCP server, and the knowledge base through RAG.
+Ticket **MEM-092** (Milestone 8, Part 1). The rules come from [`memory-briefing.md`](../../contexts/memory-briefing.md). The agent is the same LangGraph agent as before ([agent-graph.md](agent-graph.md)): it reads tickets and stock through the MCP server, and the knowledge base through RAG.
 
 ## The problem
 

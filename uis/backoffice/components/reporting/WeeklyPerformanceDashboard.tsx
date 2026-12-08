@@ -1,12 +1,12 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { PipelineRunControl } from "@/components/reporting/PipelineRunControl";
 import { useEffect, useState, type ReactNode } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
 import {
-  EMPTY_KPI_NOTE,
   KPIS,
-  REPORT_TITLE,
   byWarehouse,
   clientName,
   describeReportingError,
@@ -56,6 +56,7 @@ function barValue(kpi: KpiDefinition, entry: WeeklyPerformanceEntry): number {
 }
 
 function KpiBreakdown({ kpi, entries }: { kpi: KpiDefinition; entries: WeeklyPerformanceEntry[] }) {
+  const { locale, t: i18n } = useI18n();
   const chartMax = Math.max(0, ...entries.map((entry) => barValue(kpi, entry)));
 
   return (
@@ -63,7 +64,7 @@ function KpiBreakdown({ kpi, entries }: { kpi: KpiDefinition; entries: WeeklyPer
       {byWarehouse(entries).map((group) => (
         <div key={group.warehouse}>
           <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            {group.warehouse} warehouse
+            {i18n.reporting.warehouse(group.warehouse)}
           </h4>
           {/* Single hue, so the card's heading names what is plotted and no legend is needed. */}
           <dl className="mt-2 space-y-2">
@@ -82,7 +83,7 @@ function KpiBreakdown({ kpi, entries }: { kpi: KpiDefinition; entries: WeeklyPer
                       value > 0 ? "text-[color:var(--foreground)]" : "text-slate-500"
                     }`}
                   >
-                    {formatKpiValue(kpi.key, entry)}
+                    {formatKpiValue(kpi.key, entry, locale)}
                   </dd>
                   {/* The bar restates the number beside it, so it is not announced twice. */}
                   <div
@@ -113,7 +114,14 @@ function KpiCard({
   totals: WeekTotals;
   entries: WeeklyPerformanceEntry[];
 }) {
+  const { locale, t: i18n } = useI18n();
   const headingId = `kpi-${kpi.key}`;
+  const names = {
+    inbound_units_count: i18n.modules.inboundVolume,
+    outbound_orders_count: i18n.modules.outboundThroughput,
+    stockout_events_count: i18n.modules.stockoutFrequency,
+    discrepancy_rate: i18n.modules.discrepancyRate,
+  };
 
   return (
     <section
@@ -121,22 +129,24 @@ function KpiCard({
       className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5 shadow-sm"
     >
       <h3 id={headingId} className="text-lg font-semibold text-[color:var(--foreground)]">
-        {kpi.name}
+        {names[kpi.key]}
       </h3>
-      <p className="mt-1 text-sm text-slate-600">{kpi.measures}</p>
+      <p className="mt-1 text-sm text-slate-600">{i18n.reporting.measures[kpi.key]}</p>
       <p className="mt-4 text-2xl font-semibold text-[color:var(--foreground)]">
-        {formatKpiTotal(kpi.key, totals)}
+        {formatKpiTotal(kpi.key, totals, locale)}
       </p>
       {kpi.key === "discrepancy_rate" ? (
         <p className="text-sm text-slate-600">
-          {formatCount(totals.discrepancy_events_count)}{" "}
-          {totals.discrepancy_events_count === 1 ? "discrepancy" : "discrepancies"} across{" "}
-          {formatCount(totals.outbound_orders_count)}{" "}
-          {totals.outbound_orders_count === 1 ? "order" : "orders"} dispatched
+          {i18n.reporting.discrepancySummary(
+            totals.discrepancy_events_count,
+            totals.outbound_orders_count,
+            formatCount(totals.discrepancy_events_count, locale),
+            formatCount(totals.outbound_orders_count, locale),
+          )}
         </p>
       ) : null}
       {kpiIsEmpty(kpi.key, totals) ? (
-        <p className="mt-2 text-sm text-slate-600">{EMPTY_KPI_NOTE[kpi.key]}</p>
+        <p className="mt-2 text-sm text-slate-600">{i18n.reporting.emptyKpi[kpi.key]}</p>
       ) : null}
       <KpiBreakdown kpi={kpi} entries={entries} />
     </section>
@@ -144,24 +154,25 @@ function KpiCard({
 }
 
 function FiguresTable({ report }: { report: WeeklyPerformance }) {
+  const { locale, t: i18n } = useI18n();
   return (
     <section aria-labelledby="all-figures" className="mt-8">
       <h3 id="all-figures" className="text-lg font-semibold">
-        All figures for the week
+        {i18n.modules.allFigures}
       </h3>
       <div className="mt-3 overflow-x-auto border-y border-[color:var(--border-soft)] bg-[color:var(--surface)]">
         <table className="w-full min-w-[720px] text-left text-sm">
           <caption className="sr-only">
-            {REPORT_TITLE}, {formatWeekPeriod(report.week_start)}, by warehouse and client
+            {i18n.reporting.caption(i18n.reporting.title, formatWeekPeriod(report.week_start, locale))}
           </caption>
           <thead className="border-b border-[color:var(--border-soft)] bg-slate-50 text-slate-600">
             <tr>
-              <th scope="col" className="px-3 py-3 font-semibold">Warehouse</th>
-              <th scope="col" className="px-3 py-3 font-semibold">Client</th>
-              <th scope="col" className="px-3 py-3 text-right font-semibold">Inbound Volume<span className="block text-xs font-normal">units received</span></th>
-              <th scope="col" className="px-3 py-3 text-right font-semibold">Outbound Throughput<span className="block text-xs font-normal">orders dispatched</span></th>
-              <th scope="col" className="px-3 py-3 text-right font-semibold">Stockout Frequency<span className="block text-xs font-normal">times below minimum</span></th>
-              <th scope="col" className="px-3 py-3 text-right font-semibold">Discrepancy Rate<span className="block text-xs font-normal">discrepancies / orders</span></th>
+              <th scope="col" className="px-3 py-3 font-semibold">{i18n.modules.warehouse}</th>
+              <th scope="col" className="px-3 py-3 font-semibold">{i18n.modules.client}</th>
+              <th scope="col" className="px-3 py-3 text-right font-semibold">{i18n.modules.inboundVolume}<span className="block text-xs font-normal">{i18n.reporting.unitsReceived}</span></th>
+              <th scope="col" className="px-3 py-3 text-right font-semibold">{i18n.modules.outboundThroughput}<span className="block text-xs font-normal">{i18n.reporting.ordersDispatched}</span></th>
+              <th scope="col" className="px-3 py-3 text-right font-semibold">{i18n.modules.stockoutFrequency}<span className="block text-xs font-normal">{i18n.reporting.belowMinimum}</span></th>
+              <th scope="col" className="px-3 py-3 text-right font-semibold">{i18n.modules.discrepancyRate}<span className="block text-xs font-normal">{i18n.reporting.discrepanciesPerOrder}</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -169,15 +180,15 @@ function FiguresTable({ report }: { report: WeeklyPerformance }) {
               <tr key={`${entry.warehouse}-${entry.client_id}`}>
                 <td className="px-3 py-3">{entry.warehouse}</td>
                 <th scope="row" className="px-3 py-3 font-semibold">{clientName(entry.client_id)}</th>
-                <td className="px-3 py-3 text-right tabular-nums">{formatCount(entry.inbound_units_count)}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{formatCount(entry.outbound_orders_count)}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{formatCount(entry.stockout_events_count)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatCount(entry.inbound_units_count, locale)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatCount(entry.outbound_orders_count, locale)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatCount(entry.stockout_events_count, locale)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {formatRate(entry.discrepancy_rate)}
+                  {formatRate(entry.discrepancy_rate, locale)}
                   <span className="block text-xs text-slate-500">
                     {entry.outbound_orders_count > 0
-                      ? `${formatCount(entry.discrepancy_events_count)} of ${formatCount(entry.outbound_orders_count)}`
-                      : "no orders"}
+                      ? i18n.reporting.outOf(formatCount(entry.discrepancy_events_count, locale), formatCount(entry.outbound_orders_count, locale))
+                      : i18n.reporting.noOrders}
                   </span>
                 </td>
               </tr>
@@ -191,6 +202,7 @@ function FiguresTable({ report }: { report: WeeklyPerformance }) {
 
 /** Icon plus words, so a warning is never carried by its colour alone. */
 function Notice({ children }: { children: ReactNode }) {
+  const { t: i18n } = useI18n();
   return (
     <div className="flex items-start gap-3 rounded-lg border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-4 text-sm text-slate-700">
       <span
@@ -200,7 +212,7 @@ function Notice({ children }: { children: ReactNode }) {
         !
       </span>
       <p>
-        <span className="font-semibold">Please note: </span>
+        <span className="font-semibold">{i18n.modules.pleaseNote} </span>
         {children}
       </p>
     </div>
@@ -208,33 +220,33 @@ function Notice({ children }: { children: ReactNode }) {
 }
 
 function RunNotices({ status, week }: { status: PipelineRunStatus | null; week: string }) {
+  const { locale, t: i18n } = useI18n();
   if (!status) return null;
   const coversWeek = status.weeks_from <= week && week <= status.weeks_to;
-  const updatedAt = status.status === "completed" && status.finished_at ? formatUpdatedAt(status.finished_at) : null;
+  const updatedAt = status.status === "completed" && status.finished_at ? formatUpdatedAt(status.finished_at, locale) : null;
 
   return (
     <div className="mt-4 space-y-3">
       {status.stale ? (
         <Notice>
-          the week of {formatWeekPeriod(status.last_closed_week)} has not been calculated yet. The figures
-          shown are the most recent available.
+          {i18n.reporting.stale(formatWeekPeriod(status.last_closed_week, locale))}
         </Notice>
       ) : null}
       {coversWeek && status.status === "completed" && status.quality_status === "degraded" ? (
         <Notice>
-          some activity may be missing from this week&apos;s figures. The system could not confirm that every
-          warehouse order was recorded.
+          {i18n.reporting.degraded}
         </Notice>
       ) : null}
       {status.status === "running" ? (
-        <p className="text-sm text-slate-600" role="status">The figures are being recalculated right now.</p>
+        <p className="text-sm text-slate-600" role="status">{i18n.reporting.calculating}</p>
       ) : null}
-      {updatedAt && coversWeek ? <p className="text-sm text-slate-600">Last updated {updatedAt}.</p> : null}
+      {updatedAt && coversWeek ? <p className="text-sm text-slate-600">{i18n.modules.lastUpdated} {updatedAt}.</p> : null}
     </div>
   );
 }
 
 export function WeeklyPerformanceDashboard() {
+  const { locale, t: i18n } = useI18n();
   // undefined asks the API for the most recent calculated week.
   const [requestedWeek, setRequestedWeek] = useState<string | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
@@ -302,8 +314,8 @@ export function WeeklyPerformanceDashboard() {
       <header className="mb-6 border-b border-[color:var(--border-soft)] pb-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="mb-2 text-sm font-medium text-slate-600">Executive reporting</p>
-            <h1 className="text-2xl font-semibold leading-tight">{REPORT_TITLE}</h1>
+            <p className="mb-2 text-sm font-medium text-slate-600">{i18n.modules.executiveReporting}</p>
+            <h1 className="text-2xl font-semibold leading-tight">{i18n.reporting.title}</h1>
           </div>
           <PipelineRunControl
             onFinished={(run) => {
@@ -313,9 +325,7 @@ export function WeeklyPerformanceDashboard() {
           />
         </div>
         <p className="mt-2 max-w-3xl text-sm text-slate-600">
-          How each warehouse performed for each client: goods received, orders dispatched, how often stock ran
-          low, and how accurate the inventory was. The pipeline recalculates every Monday at 06:00; staff can
-          recalculate now.
+          {i18n.reporting.intro}
         </p>
       </header>
 
@@ -327,14 +337,14 @@ export function WeeklyPerformanceDashboard() {
           disabled={shownWeek === null || loading}
           onClick={() => shownWeek && showWeek(shiftWeek(shownWeek, -1))}
         >
-          ← Previous week
+          {i18n.reporting.previousWeek}
         </button>
         {/* On a phone the period gets its own line, above the two buttons. */}
         <div className="order-first w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <h2 className="text-base font-semibold" aria-live="polite">
-            {shownWeek ? `Week of ${formatWeekPeriod(shownWeek)}` : "Most recent week"}
+            {shownWeek ? i18n.reporting.weekOf(formatWeekPeriod(shownWeek, locale)) : i18n.modules.recentWeek}
           </h2>
-          <p className="text-xs text-slate-500">Weeks run Monday to Sunday, in UTC.</p>
+          <p className="text-xs text-slate-500">{i18n.modules.weekConvention}</p>
         </div>
         <button
           type="button"
@@ -342,7 +352,7 @@ export function WeeklyPerformanceDashboard() {
           disabled={!canGoForward || loading}
           onClick={() => shownWeek && showWeek(shiftWeek(shownWeek, 1))}
         >
-          Next week →
+          {i18n.modules.nextWeek}
         </button>
       </div>
 
@@ -354,11 +364,11 @@ export function WeeklyPerformanceDashboard() {
             {error}
             <div className="mt-3 flex flex-wrap gap-3">
               <button type="button" className={buttonClass} onClick={retry}>
-                Try again
+                {i18n.modules.retryAgain}
               </button>
               {latestWeek && shownWeek !== latestWeek ? (
                 <button type="button" className={buttonClass} onClick={() => showWeek(latestWeek)}>
-                  Show the most recent week
+                  {i18n.modules.showRecentWeek}
                 </button>
               ) : null}
             </div>
@@ -368,7 +378,7 @@ export function WeeklyPerformanceDashboard() {
 
       {!report && !error ? (
         <p className="mt-6 text-sm text-slate-600" role="status">
-          Loading the weekly figures...
+          {i18n.modules.loadingFigures}
         </p>
       ) : null}
 
@@ -376,7 +386,7 @@ export function WeeklyPerformanceDashboard() {
         <div aria-busy={loading} className={`mt-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
           {visibleReport.entries.length === 0 ? (
             <StateMessage tone="info">
-              No client has products in a warehouse yet, so there is nothing to report for this week.
+              {i18n.reporting.empty}
             </StateMessage>
           ) : (
             <>

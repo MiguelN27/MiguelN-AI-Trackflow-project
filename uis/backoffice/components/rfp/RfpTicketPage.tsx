@@ -1,5 +1,13 @@
 "use client";
 
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime as localDateTime, formatDate as localDate, formatNumber } from "@/lib/i18n/format";
+import { messages } from "@/lib/i18n/messages";
+
+import { rfpLabel } from "@/lib/rfp";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
@@ -7,11 +15,7 @@ import { MarkdownBlocks, ProposalSectionCard, parseSectionMarkdown } from "@/com
 import { useRfpLive } from "@/components/rfp/RfpLiveContext";
 import { RfpStatusBadge } from "@/components/rfp/RfpStatusBadge";
 import {
-  COUNTRY_NAMES,
-  DEPARTMENT_NAMES,
   RFP_PATH,
-  SERVICE_LABELS,
-  TRIGGER_LABELS,
   approvalSummary,
   describeRfpError,
   downloadFinalDocument,
@@ -47,21 +51,19 @@ const DOCUMENT_KINDS: Record<string, string> = {
   other: "Not a request for a proposal",
 };
 
-function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDateTime(value: string, locale: Locale): string {
+  return localDateTime(locale, value, {
     year: "numeric",
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(value));
+  });
 }
 
-function formatDay(value: string): string {
+function formatDay(value: string, locale: Locale): string {
   // A calendar date with no time: format it in UTC so it never shifts a day.
-  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(
-    new Date(`${value}T00:00:00Z`),
-  );
+  return localDate(locale, `${value}T00:00:00Z`, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }
 
 /** A value the RFP does not give: said plainly, never left blank. */
@@ -81,49 +83,51 @@ function List({ items, empty }: { items: string[]; empty?: string }) {
 }
 
 function ClientCard({ metadata }: { metadata: RfpMetadata }) {
-  const country = metadata.client_country ? COUNTRY_NAMES[metadata.client_country] ?? metadata.client_country : null;
+  const { locale, t: i18n } = useI18n();
+  const copy = i18n.rfp.clientFields;
+  const country = metadata.client_country ? rfpLabel("countries", metadata.client_country, locale) : null;
   const rows: [string, ReactNode][] = [
-    ["Client", metadata.client_name ?? <Missing>Not stated: confirm with the client</Missing>],
+    [copy.client, metadata.client_name ?? <Missing>{copy.unknown}</Missing>],
     [
-      "Country and currency",
+      copy.countryCurrency,
       country ? (
-        `${country} · quote in ${metadata.currency}`
+        copy.currency(country, metadata.currency ?? "—")
       ) : (
-        <Missing>Not established: ask the client (it sets USD or EUR)</Missing>
+        <Missing>{copy.unknownCountry}</Missing>
       ),
     ],
     [
-      "Services requested",
+      copy.services,
       metadata.services_requested.length > 0
-        ? metadata.services_requested.map((service) => SERVICE_LABELS[service] ?? service).join(", ")
-        : <Missing>None stated</Missing>,
+        ? metadata.services_requested.map((service) => rfpLabel("services", service, locale)).join(", ")
+        : <Missing>{i18n.modules.noneStated}</Missing>,
     ],
     [
-      "Monthly volume",
+      copy.volume,
       metadata.monthly_volume !== null ? (
-        `${metadata.monthly_volume.toLocaleString()} orders a month`
+        copy.monthlyOrders(formatNumber(locale, metadata.monthly_volume))
       ) : (
-        <Missing>Not stated in the RFP: ask the client</Missing>
+        <Missing>{copy.unknownVolume}</Missing>
       ),
     ],
     [
-      metadata.deadline_kind === "service_start" ? "Wanted live by" : "Deadline",
+      metadata.deadline_kind === "service_start" ? copy.serviceStart : i18n.modules.deadline,
       metadata.deadline ? (
-        formatDay(metadata.deadline)
+        formatDay(metadata.deadline, locale)
       ) : metadata.deadline_text ? (
         <>
-          “{metadata.deadline_text}” <Missing>(no full date: confirm it)</Missing>
+          “{metadata.deadline_text}” <Missing>{copy.incompleteDate}</Missing>
         </>
       ) : (
-        <Missing>Not stated: ask the client</Missing>
+        <Missing>{copy.unknownDate}</Missing>
       ),
     ],
-    ["Reference budget", metadata.budget_range ?? <span className="text-slate-600">None given</span>],
+    [copy.budget, metadata.budget_range ?? <span className="text-slate-600">{i18n.modules.noneGiven}</span>],
   ];
   return (
     <section aria-labelledby="client-heading" className={cardClass}>
       <h2 id="client-heading" className="text-lg font-semibold">
-        The request
+        {i18n.modules.request}
       </h2>
       <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {rows.map(([label, value]) => (
@@ -138,25 +142,26 @@ function ClientCard({ metadata }: { metadata: RfpMetadata }) {
 }
 
 function BriefCard({ brief }: { brief: RfpSalesBrief }) {
+  const { t: i18n } = useI18n();
   return (
     <section aria-labelledby="brief-heading" className={cardClass}>
       <h2 id="brief-heading" className="text-lg font-semibold">
-        Sales brief
+        {i18n.modules.salesBrief}
       </h2>
       <p className="mt-2 text-base leading-relaxed">{brief.summary}</p>
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <div>
-          <h3 className="text-sm font-semibold">Ask the client</h3>
-          <List items={brief.client_questions} empty="Nothing: the RFP answers what the departments need." />
+          <h3 className="text-sm font-semibold">{i18n.modules.askClient}</h3>
+          <List items={brief.client_questions} empty={i18n.rfp.noClientQuestions} />
         </div>
         <div>
-          <h3 className="text-sm font-semibold">Risks for the proposal</h3>
-          <List items={brief.risks} empty="None flagged." />
+          <h3 className="text-sm font-semibold">{i18n.rfp.risks}</h3>
+          <List items={brief.risks} empty={i18n.rfp.noRisks} />
         </div>
       </div>
       {brief.unassigned_requirements.length > 0 ? (
         <div className="mt-5">
-          <h3 className="text-sm font-semibold">Not covered by Warehouse, Last Mile or Reverse Logistics</h3>
+          <h3 className="text-sm font-semibold">{i18n.rfp.notCovered}</h3>
           <List items={brief.unassigned_requirements} />
         </div>
       ) : null}
@@ -165,25 +170,26 @@ function BriefCard({ brief }: { brief: RfpSalesBrief }) {
 }
 
 function DepartmentCard({ section, ask }: { section: RfpSection; ask: string | null }) {
+  const { locale, t: i18n, format } = useI18n();
   const headingId = `dept-${section.department_id}`;
   return (
     <article aria-labelledby={headingId} className={cardClass}>
-      <p className={labelClass}>{section.department_name}</p>
+      <p className={labelClass}>{rfpLabel("departments", section.department_id, locale)}</p>
       <h3 id={headingId} className="mt-1 text-lg font-semibold">
-        Ask {section.owner}
+        {i18n.modules.ask} {section.owner}
       </h3>
       {ask ? <p className="mt-2 text-sm leading-relaxed">{ask}</p> : null}
 
-      <h4 className="mt-4 text-sm font-semibold">What they must provide</h4>
-      <List items={section.needed_from_department} empty="Nothing specific beyond their standard quote." />
+      <h4 className="mt-4 text-sm font-semibold">{i18n.modules.whatProvide}</h4>
+      <List items={section.needed_from_department} empty={i18n.rfp.nothingExtra} />
 
-      <h4 className="mt-4 text-sm font-semibold">Open questions</h4>
-      <List items={section.open_questions} empty="None: the RFP gives what this department needs." />
+      <h4 className="mt-4 text-sm font-semibold">{i18n.modules.openQuestions}</h4>
+      <List items={section.open_questions} empty={i18n.rfp.noDepartmentQuestions} />
 
       {section.key_aspects.length > 0 ? (
         <details className="mt-4 group">
           <summary className="cursor-pointer text-sm font-semibold text-[color:var(--brand-primary)]">
-            What the RFP says ({section.key_aspects.length})
+            {i18n.rfp.sourceAspects(format.number(section.key_aspects.length))}
           </summary>
           <ul className="mt-2 space-y-3">
             {section.key_aspects.map((aspect) => (
@@ -204,24 +210,27 @@ function DepartmentCard({ section, ask }: { section: RfpSection; ask: string | n
 }
 
 function CostCard({ ticket }: { ticket: RfpTicketDetail }) {
+  const { locale, t: i18n } = useI18n();
   const readability = ticket.metadata?.readability;
   if (!readability) return null;
-  const tier = { low: "Low", medium: "Medium", high: "High" }[readability.processing_cost];
+  const copy = i18n.rfp.cost;
+  const number = (value: number | null) => value == null ? "—" : formatNumber(locale, value);
+  const tier = copy.tiers[readability.processing_cost];
   const rows: [string, string][] = [
-    ["Processing cost", tier],
-    ["Length", `${readability.word_count.toLocaleString()} words · ~${readability.estimated_tokens.toLocaleString()} tokens`],
+    [i18n.modules.processingCost, tier],
+    [copy.length, copy.size(number(readability.word_count), number(readability.estimated_tokens))],
     [
-      "Reading level",
+      copy.level,
       readability.flesch_kincaid_grade !== null
-        ? `Grade ${readability.flesch_kincaid_grade} (Flesch ${readability.flesch_reading_ease}, Fog ${readability.gunning_fog})`
-        : "Not scored",
+        ? copy.grade(number(readability.flesch_kincaid_grade), number(readability.flesch_reading_ease), number(readability.gunning_fog))
+        : i18n.modules.notScored,
     ],
-    ["Model tokens used", ticket.llm_tokens_used.toLocaleString()],
+    [copy.tokens, number(ticket.llm_tokens_used)],
   ];
   return (
     <section aria-labelledby="cost-heading" className={cardClass}>
       <h2 id="cost-heading" className="text-lg font-semibold">
-        Processing cost
+        {i18n.modules.processingCost}
       </h2>
       <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {rows.map(([label, value]) => (
@@ -237,7 +246,8 @@ function CostCard({ ticket }: { ticket: RfpTicketDetail }) {
 }
 
 function Progress({ ticket }: { ticket: RfpTicketDetail }) {
-  const steps = stageProgress(ticket);
+  const { locale } = useI18n();
+  const steps = stageProgress(ticket, locale);
   const marks = { done: "✓", current: "…", pending: "", failed: "✕" };
   const tones = {
     done: "text-emerald-800",
@@ -260,41 +270,36 @@ function Progress({ ticket }: { ticket: RfpTicketDetail }) {
   );
 }
 
-function departmentList(sections: RfpSection[]): string {
-  return sections.map((section) => DEPARTMENT_NAMES[section.department_id] ?? section.department_id).join(", ");
+function departmentList(sections: RfpSection[], locale: Locale): string {
+  return sections.map((section) => rfpLabel("departments", section.department_id, locale)).join(", ");
 }
 
 /** What Part 2 produced, said from the sections themselves (never from the ticket's later status). */
-function draftingOutcome(ticket: RfpTicketDetail, drafted: RfpSection[], maxIterations: number | null | undefined): ReactNode {
-  if (isQueuedForDrafting(ticket)) return "Queued for proposal drafting: it starts on its own. This page updates on its own.";
+function draftingOutcome(ticket: RfpTicketDetail, drafted: RfpSection[], maxIterations: number | null | undefined, locale: Locale): ReactNode {
+  const copy = messages[locale].rfp;
+  if (isQueuedForDrafting(ticket)) return copy.queuedDraft;
   if (isDrafting(ticket.status)) {
-    return (
-      <>
-        Drafting and checking each department&apos;s section: {stageLabel(ticket.current_stage)}. This page updates on its
-        own.
-      </>
-    );
+    return copy.draftingNow(stageLabel(ticket.current_stage, locale));
   }
   const review = drafted.filter((section) => section.needs_human_review);
   if (review.length > 0) {
     return (
       <>
         <span className="font-semibold text-orange-700">
-          {review.length} of {drafted.length} section{drafted.length === 1 ? "" : "s"} did not pass within{" "}
-          {maxIterations ?? "the"} attempts and {review.length === 1 ? "needs" : "need"}{" "}
-          a person&apos;s review.
+          {copy.needsReview(review.length, drafted.length, maxIterations)}
         </span>{" "}
-        They are still in the proposal, with their last draft and its review: {departmentList(review)}.
+        {copy.stillIncluded(departmentList(review, locale))}
       </>
     );
   }
   if (drafted.length > 0 && drafted.every((section) => section.draft_status === "passed")) {
-    return <span className="font-semibold text-emerald-800">Every section passed its automatic review.</span>;
+    return <span className="font-semibold text-emerald-800">{copy.allPassed}</span>;
   }
-  return "The drafts below are from the last drafting run.";
+  return copy.previousDrafts;
 }
 
 function ProposalArea({ ticket, onDecided }: { ticket: RfpTicketDetail; onDecided: () => void }) {
+  const { locale, t: i18n } = useI18n();
   const drafted = ticket.sections.filter((section) => section.draft_status !== null);
   const queued = isQueuedForDrafting(ticket);
   if (drafted.length === 0 && !queued && !isDrafting(ticket.status)) return null;
@@ -305,23 +310,23 @@ function ProposalArea({ ticket, onDecided }: { ticket: RfpTicketDetail; onDecide
     <section aria-labelledby="proposal-heading">
       <div className={cardClass}>
         <h2 id="proposal-heading" className="text-lg font-semibold">
-          Proposal sections
+          {i18n.modules.proposalSections}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed">{draftingOutcome(ticket, drafted, maxIterations)}</p>
+        <p className="mt-2 text-sm leading-relaxed">{draftingOutcome(ticket, drafted, maxIterations, locale)}</p>
         {proposal?.average_iterations_per_section != null || rateCard ? (
           <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             {proposal?.average_iterations_per_section != null ? (
               <div>
-                <dt className={labelClass}>Attempts per section</dt>
+                <dt className={labelClass}>{i18n.rfp.attempts}</dt>
                 <dd className="mt-0.5 tabular-nums">
-                  {proposal.average_iterations_per_section} on average (target: fewer than 2)
+                  {i18n.rfp.avgAttempts(formatNumber(locale, proposal.average_iterations_per_section))}
                 </dd>
               </div>
             ) : null}
             {rateCard ? (
               <div>
-                <dt className={labelClass}>Prices</dt>
-                <dd className="mt-0.5">Rate card {rateCard}: indicative, to be confirmed by Commercial</dd>
+                <dt className={labelClass}>{i18n.modules.prices}</dt>
+                <dd className="mt-0.5">{i18n.rfp.indicativeRate(rateCard)}</dd>
               </div>
             ) : null}
           </dl>
@@ -346,14 +351,15 @@ function ProposalArea({ ticket, onDecided }: { ticket: RfpTicketDetail; onDecide
 
 // --- Part 3: approval and the final document ---------------------------------------------------
 
-function rejectionNote(ticket: RfpTicketDetail): ReactNode {
+function rejectionNote(ticket: RfpTicketDetail, locale: Locale): ReactNode {
+  const copy = messages[locale].rfp;
   const rejected = ticket.sections.filter((section) => section.approval_status === "rejected");
   return rejected.map((section) => {
     const decision = [...section.decisions].reverse().find((item) => item.action === "reject");
-    const by = decision ? (decision.source === "arbiter" ? `${decision.decided_by_name} (arbitration)` : decision.decided_by_name) : section.owner;
+    const by = decision ? (decision.source === "arbiter" ? copy.arbitration(decision.decided_by_name) : decision.decided_by_name) : section.owner;
     return (
       <p key={section.department_id} className="mt-1">
-        {DEPARTMENT_NAMES[section.department_id] ?? section.department_id}: rejected by {by}
+        {copy.rejectedBy(rfpLabel("departments", section.department_id, locale), by)}
         {decision?.comment ? <>: “{decision.comment}”</> : "."}
       </p>
     );
@@ -361,11 +367,12 @@ function rejectionNote(ticket: RfpTicketDetail): ReactNode {
 }
 
 function ApprovalArea({ ticket }: { ticket: RfpTicketDetail }) {
+  const { locale, t: i18n } = useI18n();
   const approval = ticket.approval;
   if (isQueuedForApproval(ticket)) {
     return (
       <StateMessage tone="info">
-        Drafted: the approvals open on their own, one request per department owner. This page updates on its own.
+        {i18n.rfp.queuedApproval}
       </StateMessage>
     );
   }
@@ -374,56 +381,54 @@ function ApprovalArea({ ticket }: { ticket: RfpTicketDetail }) {
   if (ticket.status === "done") {
     outcome = (
       <span className="font-semibold text-emerald-800">
-        Every department owner approved their section. The final document is ready for Sales.
+        {i18n.rfp.fullyApproved}
       </span>
     );
   } else if (ticket.status === "rejected") {
     outcome = (
       <>
-        <span className="font-semibold">This proposal was closed and does not go out.</span>
-        {rejectionNote(ticket)}
+        <span className="font-semibold">{i18n.rfp.proposalClosed}</span>
+        {rejectionNote(ticket, locale)}
       </>
     );
   } else {
     const waiting = ticket.sections.filter((section) => section.awaiting_decision);
     outcome = (
       <>
-        <span className="font-semibold">{approvalSummary(ticket)}.</span> Each owner decides on their own section; a pending
-        decision never blocks the others.
-        {waiting.length ? <> Waiting for: {waiting.map((section) => section.owner).join(", ")}.</> : null}
-        {isApprovalBusy(ticket) ? <> Working: {stageLabel(ticket.current_stage)}.</> : null}
+        <span className="font-semibold">{approvalSummary(ticket, locale)}.</span> {i18n.rfp.independentApproval}
+        {waiting.length ? <> {i18n.modules.waitingFor} {waiting.map((section) => section.owner).join(", ")}.</> : null}
+        {isApprovalBusy(ticket) ? <> {i18n.rfp.working(stageLabel(ticket.current_stage, locale))}</> : null}
       </>
     );
   }
   return (
     <section aria-labelledby="approval-heading" className={cardClass}>
       <h2 id="approval-heading" className="text-lg font-semibold">
-        Approval by department
+        {i18n.modules.approvalDepartment}
       </h2>
       <p className="mt-2 text-sm leading-relaxed">{outcome}</p>
       {approval.error_stage ? (
         <StateMessage tone="error" className="mt-3">
-          <p className="font-semibold">Processing stopped at “{stageLabel(approval.error_stage)}”.</p>
+          <p className="font-semibold">{i18n.rfp.stopped(stageLabel(approval.error_stage, locale))}</p>
           <p className="mt-1">{approval.error_message}</p>
           <p className="mt-2 text-xs">
-            Every decision is kept. TrackFlow Tech can continue it with{" "}
+            {i18n.rfp.approvalsKept}{" "}
             <code className="font-mono">npm run rfp -- resume {ticket.ticket_id}</code>.
           </p>
         </StateMessage>
       ) : null}
       {approval.rulings.length > 0 ? (
         <div className="mt-4">
-          <h3 className="text-sm font-semibold">Conflicts between departments</h3>
+          <h3 className="text-sm font-semibold">{i18n.modules.departmentConflicts}</h3>
           <ul className="mt-2 space-y-2 text-sm">
             {approval.rulings.map((ruling, index) => (
               <li key={`${ruling.trigger_id}-${index}`} className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-orange-900">
-                <p className="font-semibold">{TRIGGER_LABELS[ruling.trigger_id] ?? ruling.trigger_id}</p>
+                <p className="font-semibold">{rfpLabel("triggers", ruling.trigger_id, locale)}</p>
                 <p className="mt-1">
-                  Ruled by {ruling.arbiter} ({ruling.arbiter_basis}):{" "}
-                  {ruling.action === "reject" ? "rejected" : "sent back for changes"}{" "}
-                  {ruling.departments.map((dept) => DEPARTMENT_NAMES[dept] ?? dept).join(", ")}.
+                  {i18n.rfp.ruling(ruling.arbiter, ruling.arbiter_basis, ruling.action === "reject",
+                    ruling.departments.map((dept) => rfpLabel("departments", dept, locale)).join(", "))}
                 </p>
-                <p className="mt-1 text-xs">Rule: {ruling.rule}</p>
+                <p className="mt-1 text-xs">{i18n.modules.rule} {ruling.rule}</p>
               </li>
             ))}
           </ul>
@@ -434,6 +439,7 @@ function ApprovalArea({ ticket }: { ticket: RfpTicketDetail }) {
 }
 
 function FinalDocumentCard({ ticket }: { ticket: RfpTicketDetail }) {
+  const { locale, t: i18n } = useI18n();
   const [document, setDocument] = useState<RfpFinalDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -474,11 +480,11 @@ function FinalDocumentCard({ ticket }: { ticket: RfpTicketDetail }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="document-heading" className="text-lg font-semibold">
-            Final document
+            {i18n.modules.finalDocument}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             The approved sections, as approved. Generated{" "}
-            <time dateTime={ticket.final_document.generated_at}>{formatDateTime(ticket.final_document.generated_at)}</time>{" "}
+            <time dateTime={ticket.final_document.generated_at}>{formatDateTime(ticket.final_document.generated_at, locale)}</time>{" "}
             · prices in {ticket.final_document.currency}
           </p>
         </div>
@@ -488,7 +494,7 @@ function FinalDocumentCard({ ticket }: { ticket: RfpTicketDetail }) {
           disabled={downloading}
           className="inline-flex min-h-10 items-center rounded-xl bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-[color:var(--on-brand)] transition hover:opacity-90 disabled:opacity-50"
         >
-          {downloading ? "Preparing…" : "Download (.md)"}
+          {downloading ? i18n.modules.preparing : i18n.modules.download}
         </button>
       </div>
       {error ? (
@@ -498,14 +504,14 @@ function FinalDocumentCard({ ticket }: { ticket: RfpTicketDetail }) {
       ) : null}
       {document ? (
         <details className="mt-4" open>
-          <summary className="cursor-pointer text-sm font-semibold text-[color:var(--brand-primary)]">Read the document</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-[color:var(--brand-primary)]">{i18n.modules.readDocument}</summary>
           <div className="mt-3">
-            <MarkdownBlocks blocks={parseSectionMarkdown(document.content)} label="Final document" headingBase={3} />
+            <MarkdownBlocks blocks={parseSectionMarkdown(document.content)} label={i18n.modules.finalDocument} headingBase={3} />
           </div>
         </details>
       ) : !error ? (
         <p className="mt-3 text-sm text-slate-600" role="status">
-          Loading the document…
+          {i18n.modules.loadingDocument}
         </p>
       ) : null}
     </section>
@@ -513,6 +519,7 @@ function FinalDocumentCard({ ticket }: { ticket: RfpTicketDetail }) {
 }
 
 function RunHistory({ ticketId }: { ticketId: string }) {
+  const { locale, t: i18n } = useI18n();
   const [steps, setSteps] = useState<RfpTraceStep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -525,7 +532,7 @@ function RunHistory({ ticketId }: { ticketId: string }) {
 
   return (
     <details className={cardClass} onToggle={(event) => load(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-sm font-semibold">Run history: which agent did what, in order</summary>
+      <summary className="cursor-pointer text-sm font-semibold">{i18n.modules.runHistory}</summary>
       {error ? (
         <StateMessage tone="error" className="mt-3">
           {error}
@@ -533,7 +540,7 @@ function RunHistory({ ticketId }: { ticketId: string }) {
       ) : null}
       {!steps && !error ? (
         <p className="mt-3 text-sm text-slate-600" role="status">
-          Loading the history…
+          {i18n.modules.loadingHistory}
         </p>
       ) : null}
       {steps ? (
@@ -555,9 +562,9 @@ function RunHistory({ ticketId }: { ticketId: string }) {
                   <td className="py-1.5 pr-3 tabular-nums">{step.position}</td>
                   <td className="py-1.5 pr-3 tabular-nums">{step.part}</td>
                   <td className="py-1.5 pr-3 tabular-nums">
-                    <time dateTime={step.at}>{new Date(step.at).toLocaleTimeString()}</time>
+                    <time dateTime={step.at}>{localDateTime(locale, step.at, { timeStyle: "medium" })}</time>
                   </td>
-                  <td className="py-1.5 pr-3">{stageLabel(step.node)}</td>
+                  <td className="py-1.5 pr-3">{stageLabel(step.node, locale)}</td>
                   <td className="py-1.5 pr-3">{step.agent}</td>
                   <td className={`py-1.5 pr-3 ${step.outcome === "failed" ? "font-semibold text-red-700" : ""}`}>
                     {step.outcome}
@@ -575,6 +582,7 @@ function RunHistory({ ticketId }: { ticketId: string }) {
 
 /** One RFP ticket, as Sales reads it: what is needed from each department and who to ask. */
 export function RfpTicketPage({ ticketId }: { ticketId: string }) {
+  const { locale, t: i18n, format } = useI18n();
   const [ticket, setTicket] = useState<RfpTicketDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -611,7 +619,7 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:px-10">
       <Link href={RFP_PATH} className="text-sm font-semibold text-[color:var(--brand-primary)] hover:underline">
-        ← All RFP tickets
+        {i18n.rfp.allTickets}
       </Link>
 
       {error && !ticket ? (
@@ -624,7 +632,7 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
                 onClick={() => setRefresh((value) => value + 1)}
                 className="inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
               >
-                Try again
+                {i18n.modules.retryAgain}
               </button>
             </div>
           </StateMessage>
@@ -633,7 +641,7 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
 
       {!ticket && !error ? (
         <p className="mt-6 text-sm text-slate-600" role="status">
-          Loading the ticket…
+          {i18n.modules.loadingTicket}
         </p>
       ) : null}
 
@@ -647,8 +655,8 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
               <RfpStatusBadge status={ticket.status} />
             </div>
             <p className="mt-2 text-sm text-slate-600">
-              {ticket.original_filename} · {formatBytes(ticket.pdf_bytes)} · uploaded{" "}
-              <time dateTime={ticket.created_at}>{formatDateTime(ticket.created_at)}</time>
+              {ticket.original_filename} · {formatBytes(ticket.pdf_bytes, locale)} · {i18n.rfp.uploaded}{" "}
+              <time dateTime={ticket.created_at}>{formatDateTime(ticket.created_at, locale)}</time>
             </p>
           </header>
 
@@ -656,19 +664,19 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
             {isAnalyzing(ticket.status) ? (
               <section aria-labelledby="progress-heading" className={cardClass}>
                 <h2 id="progress-heading" className="text-lg font-semibold">
-                  Analysing: {stageLabel(ticket.current_stage)}
+                  {i18n.rfp.analyzingNow(stageLabel(ticket.current_stage, locale))}
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">This page updates on its own.</p>
+                <p className="mt-1 text-sm text-slate-600">{i18n.rfp.selfUpdate}</p>
                 <Progress ticket={ticket} />
               </section>
             ) : null}
 
             {ticket.status === "discarded" ? (
               <StateMessage tone="info">
-                <p className="font-semibold">Not a client RFP: no department was involved.</p>
+                <p className="font-semibold">{i18n.rfp.notClientRfp}</p>
                 <p className="mt-1">{ticket.discard_reason}</p>
                 <p className="mt-2 text-xs">
-                  If this is wrong, TrackFlow Tech can run it again with{" "}
+                  {i18n.rfp.wrongClassification}{" "}
                   <code className="font-mono">npm run rfp -- reprocess {ticket.ticket_id}</code>.
                 </p>
               </StateMessage>
@@ -676,10 +684,10 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
 
             {failedWhileDrafting(ticket) ? (
               <StateMessage tone="error">
-                <p className="font-semibold">The proposal drafting stopped at “{stageLabel(ticket.error_stage)}”.</p>
+                <p className="font-semibold">{i18n.rfp.draftingStopped(stageLabel(ticket.error_stage, locale))}</p>
                 <p className="mt-1">{ticket.error_message}</p>
                 <p className="mt-2 text-xs">
-                  The analysis below is intact. TrackFlow Tech can draft it again with{" "}
+                  {i18n.rfp.analysisKept}{" "}
                   <code className="font-mono">npm run rfp -- redraft {ticket.ticket_id}</code>.
                 </p>
               </StateMessage>
@@ -687,10 +695,10 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
 
             {ticket.status === "failed" && !failedWhileDrafting(ticket) ? (
               <StateMessage tone="error">
-                <p className="font-semibold">The analysis stopped at “{stageLabel(ticket.error_stage)}”.</p>
+                <p className="font-semibold">{i18n.rfp.intakeStopped(stageLabel(ticket.error_stage, locale))}</p>
                 <p className="mt-1">{ticket.error_message}</p>
                 <p className="mt-2 text-xs">
-                  Nothing was lost: the PDF is stored. TrackFlow Tech can run it again with{" "}
+                  {i18n.rfp.pdfKept}{" "}
                   <code className="font-mono">npm run rfp -- reprocess {ticket.ticket_id}</code>.
                 </p>
                 <Progress ticket={ticket} />
@@ -710,7 +718,7 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
             {ticket.sections.length > 0 ? (
               <section aria-labelledby="departments-heading">
                 <h2 id="departments-heading" className="mb-3 text-lg font-semibold">
-                  Who to ask
+                  {i18n.modules.whoAsk}
                 </h2>
                 <div className="grid gap-5 md:grid-cols-2">
                   {ticket.sections.map((section) => (
@@ -726,27 +734,27 @@ export function RfpTicketPage({ ticketId }: { ticketId: string }) {
 
             {classification ? (
               <details className={cardClass}>
-                <summary className="cursor-pointer text-sm font-semibold">How the document was classified</summary>
+                <summary className="cursor-pointer text-sm font-semibold">{i18n.modules.classification}</summary>
                 <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                   <div>
-                    <dt className={labelClass}>Kind</dt>
+                    <dt className={labelClass}>{i18n.modules.kind}</dt>
                     <dd>{DOCUMENT_KINDS[classification.document_kind ?? ""] ?? classification.document_kind}</dd>
                   </div>
                   <div>
-                    <dt className={labelClass}>Confidence</dt>
+                    <dt className={labelClass}>{i18n.modules.confidence}</dt>
                     <dd className="tabular-nums">
-                      {typeof classification.confidence === "number" ? `${Math.round(classification.confidence * 100)}%` : "-"}
+                      {typeof classification.confidence === "number" ? format.percent(classification.confidence, { maximumFractionDigits: 0 }) : "-"}
                     </dd>
                   </div>
                   <div>
-                    <dt className={labelClass}>Language</dt>
+                    <dt className={labelClass}>{i18n.modules.language}</dt>
                     <dd>{classification.language ?? "-"}</dd>
                   </div>
                 </dl>
                 <List items={classification.reasons ?? []} />
                 {ticket.handoff ? (
                   <p className="mt-3 text-xs text-slate-600">
-                    Handed off to proposal drafting ({ticket.handoff.status}, contract {ticket.handoff.contract_version}).
+                    {i18n.rfp.handoff(ticket.handoff.status, String(ticket.handoff.contract_version))}
                   </p>
                 ) : null}
               </details>

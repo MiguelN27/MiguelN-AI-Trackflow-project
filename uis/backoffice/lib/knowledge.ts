@@ -9,6 +9,7 @@
 
 import { parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
 import { describeError, type ErrorCopy } from "@/lib/friendly-error";
+import type { Locale } from "@/lib/i18n/config";
 
 export const KNOWLEDGE_PATH = "/knowledge";
 const KNOWLEDGE_QUERY_API = "/knowledge/query";
@@ -23,6 +24,17 @@ export const EXAMPLE_QUESTIONS: readonly string[] = [
   "How are storage fees calculated?",
   "Is the delivery SLA guaranteed during Black Friday?",
 ];
+
+const SPANISH_QUESTIONS = [
+  "¿Cuál es el plazo habitual para devoluciones?",
+  "¿Qué transportista cubre mejor las zonas rurales de Aragón?",
+  "¿Cómo se calculan las tarifas de almacenamiento?",
+  "¿Se garantiza el plazo de entrega durante el Black Friday?",
+];
+
+export function exampleQuestions(locale: Locale = "en"): readonly string[] {
+  return locale === "es" ? SPANISH_QUESTIONS : EXAMPLE_QUESTIONS;
+}
 
 export const KNOWLEDGE_ERROR_COPY: ErrorCopy = {
   offline: "Could not reach the knowledge assistant. Check your connection and try again.",

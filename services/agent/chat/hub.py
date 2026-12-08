@@ -57,6 +57,10 @@ GENERIC_FAILURE: Final = (
     "The agent could not complete the request. Please try again, and contact TrackFlow "
     "Tech if it keeps happening."
 )
+GENERIC_FAILURE_ES: Final = (
+    "Tracky no pudo completar la solicitud. Inténtalo de nuevo y, si el problema persiste, "
+    "contacta con TrackFlow Tech."
+)
 SESSION_CLOSED: Final = "session_closed"
 # How long shutdown waits for running generations to wind down.
 SHUTDOWN_GRACE_SECONDS: Final = 5.0
@@ -301,7 +305,8 @@ class SessionHub:
     def _failed(self, generation: Generation, error: BaseException) -> None:
         if isinstance(error, AgentRunError):
             # The trace keeps the exception; the user gets the failed step and the run id.
-            self._fail(generation, error.public_message, error.run_id)
+            message = GENERIC_FAILURE_ES if generation.agent_session.language == "es" else error.public_message
+            self._fail(generation, message, error.run_id)
             return
         logger.error(
             "Chat generation %s failed: %s",
@@ -309,7 +314,8 @@ class SessionHub:
             type(error).__name__,
             exc_info=error,
         )
-        self._fail(generation, GENERIC_FAILURE, generation.control.run_id)
+        message = GENERIC_FAILURE_ES if generation.agent_session.language == "es" else GENERIC_FAILURE
+        self._fail(generation, message, generation.control.run_id)
 
     def _fail(self, generation: Generation, message: str, run_id: str | None) -> None:
         self._finish(generation, "failed", generation.text, run_id)

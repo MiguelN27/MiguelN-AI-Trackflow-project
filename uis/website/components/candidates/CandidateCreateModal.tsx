@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { StateMessage } from "@/components/common/StateMessage";
 import type { CandidateFormValues } from "@/types/candidate";
 import type { FormEvent } from "react";
@@ -25,16 +27,17 @@ export function CandidateCreateModal({
   onFieldChange,
   onReset,
 }: CandidateCreateModalProps) {
+  const { t: i18n } = useI18n();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(12_28_63/0.45)] px-4 py-6">
       <div className="panel max-h-full w-full max-w-2xl overflow-y-auto shadow-[var(--shadow-overlay)]">
         <div className="flex items-start justify-between gap-4 bg-[color:var(--board)] px-6 py-5 text-white [--focus-ring:#ffffff]">
           <div>
             <h2 className="font-display text-[1.75rem]">
-              Register new candidate
+              {i18n.candidates.registerNew}
             </h2>
             <p className="mt-1 text-sm">
-              Create a candidate record with the required profile and pipeline fields.
+              {i18n.candidates.createDescription}
             </p>
           </div>
 
@@ -43,24 +46,24 @@ export function CandidateCreateModal({
             onClick={onClose}
             className="btn shrink-0 border-white/60 bg-transparent text-white hover:border-white hover:bg-white/10"
           >
-            Close
+            {i18n.candidates.close}
           </button>
         </div>
 
         <div className="p-6">
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
           <label className="block text-sm text-[color:var(--ink-muted)] sm:col-span-2">
-            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Full name</span>
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.fullName}</span>
             <input
               value={candidateFormValues.fullName}
               onChange={(event) => onFieldChange("fullName", event.target.value)}
               className="field w-full"
-              placeholder="Candidate full name"
+              placeholder={i18n.candidates.fullNamePlaceholder}
             />
           </label>
 
           <label className="block text-sm text-[color:var(--ink-muted)]">
-            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Email</span>
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.email}</span>
             <input
               type="email"
               value={candidateFormValues.email}
@@ -71,32 +74,32 @@ export function CandidateCreateModal({
           </label>
 
           <label className="block text-sm text-[color:var(--ink-muted)]">
-            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Position</span>
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.position}</span>
             <input
               value={candidateFormValues.position}
               onChange={(event) => onFieldChange("position", event.target.value)}
               className="field w-full"
-              placeholder="Applied position"
+              placeholder={i18n.candidates.appliedPosition}
             />
           </label>
 
           <label className="block text-sm text-[color:var(--ink-muted)]">
-            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Status</span>
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.status}</span>
             <input
               value={candidateFormValues.status}
               onChange={(event) => onFieldChange("status", event.target.value)}
               className="field w-full"
-              placeholder="Current status"
+              placeholder={i18n.candidates.currentStatus}
             />
           </label>
 
           <label className="block text-sm text-[color:var(--ink-muted)]">
-            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Stage</span>
+            <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.stage}</span>
             <input
               value={candidateFormValues.stage}
               onChange={(event) => onFieldChange("stage", event.target.value)}
               className="field w-full"
-              placeholder="Pipeline stage"
+              placeholder={i18n.candidates.pipelineStage}
             />
           </label>
 
@@ -106,7 +109,7 @@ export function CandidateCreateModal({
               disabled={isCreatingCandidate}
               className="btn-primary"
             >
-              {isCreatingCandidate ? "Creating..." : "Create candidate"}
+              {isCreatingCandidate ? i18n.candidates.creating : i18n.candidates.create}
             </button>
 
             <button
@@ -114,7 +117,7 @@ export function CandidateCreateModal({
               onClick={onReset}
               className="btn-secondary"
             >
-              Reset
+              {i18n.candidates.reset}
             </button>
           </div>
         </form>

@@ -1,8 +1,12 @@
+"use client";
+
+import { rfpLabel } from "@/lib/rfp";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { Fragment, type ReactNode } from "react";
 import { ApprovalControl } from "@/components/rfp/ApprovalControl";
 import {
-  APPROVAL_STATUS_LABELS,
-  RULE_LABELS,
   sectionStatusLine,
   stageLabel,
   type RfpEvaluation,
@@ -169,34 +173,35 @@ function DraftDocument({ markdown, label }: { markdown: string; label: string })
 // --- The three checks ---------------------------------------------------------------------
 
 function Verdict({ pass }: { pass: boolean }) {
+  const { t } = useI18n();
   return pass ? (
-    <span className="font-semibold text-emerald-800">✓ Passed</span>
+    <span className="font-semibold text-emerald-800">{t.rfp.checks.passed}</span>
   ) : (
-    <span className="font-semibold text-red-700">✕ Failed</span>
+    <span className="font-semibold text-red-700">{t.rfp.checks.failed}</span>
   );
 }
 
 function Checks({ evaluation }: { evaluation: RfpEvaluation }) {
+  const { locale, t, format } = useI18n();
+  const copy = t.rfp.checks;
+  const number = (value: number | null) => value === null ? "-" : format.number(value);
   const { readability, relevance, compliance } = evaluation;
   const details = readability.details;
   const rows: [string, boolean, ReactNode][] = [
     [
-      "Readability",
+      copy.readability,
       readability.pass,
       details.scored === false ? (
-        details.note ?? "Not scored."
+        details.note ?? copy.notScored
       ) : (
-        <>
-          Flesch reading ease {readability.score ?? "-"} (needs {details.min_ease ?? 30}+), grade{" "}
-          {details.flesch_kincaid_grade ?? "-"} (needs {details.max_grade ?? 14} or less).
-        </>
+        copy.readabilitySummary(number(readability.score ?? null), number(details.min_ease ?? 30), number(details.flesch_kincaid_grade ?? null), number(details.max_grade ?? 14))
       ),
     ],
     [
-      "Answers the RFP",
+      copy.relevance,
       relevance.pass,
       relevance.pass ? (
-        `Answers all ${relevance.covered_aspects.length} requirements from the RFP and the briefing.`
+        copy.covered(format.number(relevance.covered_aspects.length))
       ) : (
         <ul className="list-disc space-y-1 pl-5">
           {relevance.missing_aspects.map((item) => (
@@ -206,15 +211,15 @@ function Checks({ evaluation }: { evaluation: RfpEvaluation }) {
       ),
     ],
     [
-      "Company guidelines",
+      copy.compliance,
       compliance.pass,
       compliance.pass ? (
-        `Meets the ${compliance.checked_rule_ids.length} guidelines that apply to this section.`
+        copy.compliant(format.number(compliance.checked_rule_ids.length))
       ) : (
         <ul className="list-disc space-y-1 pl-5">
           {compliance.violations.map((violation, index) => (
             <li key={`${violation.rule_id}-${index}`}>
-              <span className="font-semibold">{RULE_LABELS[violation.rule_id] ?? violation.rule_id}:</span>{" "}
+              <span className="font-semibold">{rfpLabel("rules", violation.rule_id, locale)}:</span>{" "}
               {violation.message}
               {violation.quote ? <span className="block text-xs italic text-slate-600">“{violation.quote}”</span> : null}
             </li>
@@ -258,44 +263,46 @@ export function ProposalSectionCard({
   ticketId?: string;
   onDecided?: () => void;
 }) {
+  const { locale, t, format } = useI18n();
+  const copy = t.rfp.checks;
+  const department = rfpLabel("departments", section.department_id, locale);
   const headingId = `draft-${section.department_id}`;
   const evaluation = section.evaluation;
   const inLoop = section.draft_status === "drafting" || section.draft_status === "under_evaluation" || section.draft_status === "pending";
-  const working = inLoop && currentStage?.includes(`:${section.department_id}`) ? stageLabel(currentStage) : null;
+  const working = inLoop && currentStage?.includes(`:${section.department_id}`) ? stageLabel(currentStage, locale) : null;
   return (
     // min-w-0: a grid item, so its wide tables scroll inside it instead of widening the page.
     <article aria-labelledby={headingId} className={`${cardClass} min-w-0`}>
-      <p className={labelClass}>{section.department_name}</p>
+      <p className={labelClass}>{department}</p>
       <h3 id={headingId} className="mt-1 text-lg font-semibold">
         {cardTitle(section)}
       </h3>
       <p className="mt-1 text-sm">
         <span className={section.needs_human_review ? "font-semibold text-orange-700" : section.draft_status === "passed" ? "font-semibold text-emerald-800" : section.draft_status === "failed" ? "font-semibold text-red-700" : "text-slate-700"}>
-          {sectionStatusLine(section)}
+          {sectionStatusLine(section, locale)}
         </span>
         {section.approval_status ? (
-          <span className="text-slate-600"> · {APPROVAL_STATUS_LABELS[section.approval_status] ?? section.approval_status}</span>
+          <span className="text-slate-600"> · {rfpLabel("approvalStatuses", section.approval_status, locale)}</span>
         ) : null}
       </p>
       {section.is_sla_section ? (
-        <p className="mt-1 text-xs text-slate-600">This section states the proposal&apos;s on-time delivery SLA.</p>
+        <p className="mt-1 text-xs text-slate-600">{copy.sla}</p>
       ) : null}
       {working ? (
         <p className="mt-2 text-sm text-[color:var(--brand-primary)]" role="status">
-          Now: {working}
+          {copy.processing(working)}
         </p>
       ) : null}
 
       {section.needs_human_review && evaluation ? (
         <div className="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
           <p className="font-semibold">
-            The draft still fails after {section.draft_iterations} attempt{section.draft_iterations === 1 ? "" : "s"}. {section.owner} should
-            review it before approving.
+            {copy.reviewNeeded(section.draft_iterations, section.owner)}
           </p>
           {section.review_note ? <p className="mt-1">{section.review_note}</p> : null}
           {evaluation.feedback_for_generator ? (
             <>
-              <p className="mt-2 font-semibold">What is still wrong:</p>
+              <p className="mt-2 font-semibold">{copy.feedback}</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 {evaluation.feedback_for_generator.split("\n").map((line) => (
                   <li key={line}>{line.replace(/^\d+\.\s*/, "")}</li>
@@ -307,9 +314,9 @@ export function ProposalSectionCard({
       ) : null}
 
       {evaluation ? (
-        <section aria-label={`Checks of the ${section.department_name} draft`} className="mt-4">
+        <section aria-label={copy.label(department)} className="mt-4">
           <h4 className="text-sm font-semibold">
-            Automatic review of {section.review_rounds > 0 ? `revision ${section.review_rounds}, ` : ""}attempt {evaluation.iteration}
+            {copy.review(section.review_rounds, evaluation.iteration)}
           </h4>
           <Checks evaluation={evaluation} />
         </section>
@@ -318,13 +325,13 @@ export function ProposalSectionCard({
       {section.draft_content ? (
         <details className="mt-4" open={section.draft_status === "passed" || section.needs_human_review}>
           <summary className="cursor-pointer text-sm font-semibold text-[color:var(--brand-primary)]">
-            The draft{section.draft_status === "passed" || section.needs_human_review ? "" : " so far"}
+            {section.draft_status === "passed" || section.needs_human_review ? copy.draft : copy.draftSoFar}
           </summary>
           <div className="mt-3">
             <DraftDocument markdown={section.draft_content} label={section.department_name} />
           </div>
           <details className="mt-4">
-            <summary className="cursor-pointer text-xs font-semibold text-slate-600">Markdown handed to approval</summary>
+            <summary className="cursor-pointer text-xs font-semibold text-slate-600">{copy.markdown}</summary>
             <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-3 text-xs text-slate-700">
               {section.draft_content}
             </pre>
@@ -334,7 +341,7 @@ export function ProposalSectionCard({
       {section.guard_notes.length > 0 ? (
         <details className="mt-3">
           <summary className="cursor-pointer text-xs font-semibold text-slate-600">
-            Removed from the draft ({section.guard_notes.length})
+            {copy.removed(format.number(section.guard_notes.length))}
           </summary>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-600">
             {section.guard_notes.map((note) => (

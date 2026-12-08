@@ -12,7 +12,7 @@ import pytest
 
 from data.pipelines.rfp_intake import briefing
 
-BRIEFING = Path(__file__).resolve().parents[3] / "agentic-workflow-context.md"
+BRIEFING = Path(__file__).resolve().parents[3] / "contexts" / "agentic-workflow-context.md"
 
 
 @pytest.fixture(scope="module")

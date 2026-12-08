@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { useRouter } from "next/navigation";
 import {
   createContext,
@@ -50,10 +52,11 @@ function currentPathWithQuery(): string | null {
  * and never redirect.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { locale, t: i18n } = useI18n();
   const router = useRouter();
   const [status, setStatus] = useState<SessionStatus>("loading");
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const hasRedirected = useRef(false);
 
@@ -114,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // unreadable. None of that says the token is bad, so signing the user
         // out would turn an outage into an unexplained logout. The guard keeps
         // protected data hidden and shows the reason with a retry instead.
-        setError(describeError(sessionError, "We could not confirm your session.", GENERAL_ERROR_COPY).message);
+        setFailure({ cause: sessionError });
         setStatus("error");
       });
 
@@ -124,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [redirectToLogin, attempt]);
 
   const retry = useCallback(() => {
-    setError(null);
+    setFailure(null);
     setStatus("loading");
     setAttempt((current) => current + 1);
   }, []);
@@ -141,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace(LOGIN_PATH);
   }, [router]);
 
+  const error = failure ? describeError(failure.cause, i18n.auth.confirmFailed, GENERAL_ERROR_COPY, locale).message : null;
   const value = useMemo<SessionContextValue>(
     () => ({ status, user, error, retry, applyProfile, signOut }),
     [status, user, error, retry, applyProfile, signOut],

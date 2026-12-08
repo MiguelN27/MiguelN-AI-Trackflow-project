@@ -1,11 +1,16 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthField } from "@/components/auth/AuthField";
 import { StateMessage } from "@/components/common/StateMessage";
+import { isStaff, STAFF_HOME_PATH } from "@/lib/access";
 import { emptyLoginFormValues, toFieldErrors, validateLoginForm } from "@/lib/auth";
 import {
   DEFAULT_AUTHENTICATED_PATH,
@@ -15,23 +20,34 @@ import {
   sanitizeNextPath,
 } from "@/lib/auth-storage";
 import { useLocationSearch } from "@/hooks/useLocationSearch";
-import { login } from "@/services/auth-service";
+import { fetchCurrentUser, login } from "@/services/auth-service";
 import type { FieldErrors, LoginField, LoginFormValues } from "@/types/auth";
 
 const LOGIN_FIELDS: readonly LoginField[] = ["email", "password"];
 
 /**
- * Where to land after signing in. Read from the URL at submit time rather than
- * through `useSearchParams`, which would force this page behind a Suspense
- * boundary at build time.
+ * Where to land after signing in. A requested `next` page wins. Otherwise staff
+ * go to the candidate tracker and everyone else Home; if the role cannot be
+ * read, Home. `next` is read from the URL at submit time rather than through
+ * `useSearchParams`, which would force this page behind a Suspense boundary at
+ * build time.
  */
-function resolveNextPath(): string {
-  const requested = new URLSearchParams(window.location.search).get("next");
+async function resolveNextPath(): Promise<string> {
+  const requested = sanitizeNextPath(new URLSearchParams(window.location.search).get("next"));
+  if (requested) {
+    return requested;
+  }
 
-  return sanitizeNextPath(requested) ?? DEFAULT_AUTHENTICATED_PATH;
+  try {
+    const user = await fetchCurrentUser();
+    return isStaff(user.role) ? STAFF_HOME_PATH : DEFAULT_AUTHENTICATED_PATH;
+  } catch {
+    return DEFAULT_AUTHENTICATED_PATH;
+  }
 }
 
 export default function LoginPage() {
+  const { locale, t: i18n } = useI18n();
   const router = useRouter();
   const [values, setValues] = useState<LoginFormValues>(emptyLoginFormValues());
   const [errors, setErrors] = useState<FieldErrors<LoginField>>({});
@@ -64,7 +80,7 @@ export default function LoginPage() {
     try {
       await login(values);
       isLeaving = true;
-      router.replace(resolveNextPath());
+      router.replace(await resolveNextPath());
     } catch (loginError) {
       // The API answers a wrong email and a wrong password identically, so the
       // message belongs to the form rather than to either input.
@@ -80,13 +96,13 @@ export default function LoginPage() {
 
   return (
     <AuthCard
-      title="Sign in"
-      subtitle="Sign in to reach the talent pipeline. The public site stays open to everyone."
+      title={i18n.auth.signIn}
+      subtitle={i18n.auth.loginSubtitle}
       footer={
         <>
-          No account yet?{" "}
+          {i18n.auth.noAccount}{" "}
           <Link href="/register" className="text-link">
-            Create one
+            {i18n.auth.createOne}
           </Link>
         </>
       }
@@ -94,32 +110,31 @@ export default function LoginPage() {
       <form className="mt-6 grid gap-4" onSubmit={handleSubmit} noValidate>
         {showResetSuccess ? (
           <StateMessage tone="success">
-            Your password has been reset. Sign in with your new password.
+            {i18n.auth.passwordReset}
           </StateMessage>
         ) : null}
 
         {showRegistered ? (
           <StateMessage tone="success">
-            Your account was created, but we could not sign you in automatically. Sign in with the email and
-            password you just chose.
+            {i18n.auth.registerSignInFailed}
           </StateMessage>
         ) : null}
 
         <AuthField
-          label="Email"
+          label={i18n.auth.email}
           type="email"
           autoComplete="email"
-          placeholder="you@trackflow.com"
+          placeholder={i18n.auth.exampleEmail}
           value={values.email}
           onValueChange={(email) => updateValues({ email })}
           error={errors.email}
         />
 
         <AuthField
-          label="Password"
+          label={i18n.auth.password}
           type="password"
           autoComplete="current-password"
-          placeholder="Your password"
+          placeholder={i18n.auth.yourPassword}
           value={values.password}
           onValueChange={(password) => updateValues({ password })}
           error={errors.password}
@@ -130,18 +145,18 @@ export default function LoginPage() {
             href={FORGOT_PASSWORD_PATH}
             className="text-link text-xs"
           >
-            Forgot your password?
+            {i18n.auth.forgotTitle}
           </Link>
         </div>
 
-        {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+        {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
 
         <button
           type="submit"
           disabled={isSubmitting}
           className="btn-primary mt-2 min-h-11"
         >
-          {isSubmitting ? "Signing in..." : "Sign in"}
+          {isSubmitting ? i18n.auth.signingIn : i18n.auth.signIn}
         </button>
       </form>
     </AuthCard>

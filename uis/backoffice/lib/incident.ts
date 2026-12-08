@@ -1,3 +1,6 @@
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime } from "@/lib/i18n/format";
+import { messages } from "@/lib/i18n/messages";
 /**
  * Incident display labels, the lifecycle the list UI reads, and the payload
  * and validation helpers the form uses.
@@ -29,73 +32,34 @@ import {
 } from "@/types/incident";
 
 /** Exactly the display names in the CONTEXT's branch table. */
-const BRANCH_LABELS: Record<IncidentBranch, string> = {
-  central: "Central",
-  la_warehouse: "Los Angeles — Warehouse",
-  la_office: "Los Angeles — Office",
-  zaragoza_warehouse: "Zaragoza — Warehouse",
-  zaragoza_office: "Zaragoza — Office",
-};
-
-const STATUS_LABELS: Record<IncidentStatus, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  resolved: "Resolved",
-  discarded: "Discarded",
-};
-
-const ORIGIN_LABELS: Record<IncidentOrigin, string> = {
-  customer: "Customer",
-  branch: "Branch",
-  internal: "Internal",
-};
-
-const CATEGORY_LABELS: Record<IncidentCategory, string> = {
-  lost_parcel: "Lost parcel",
-  delivery_failure: "Delivery failure",
-  inventory_discrepancy: "Inventory discrepancy",
-  carrier_issue: "Carrier issue",
-  returns_issue: "Returns issue",
-  warehouse_incident: "Warehouse incident",
-  system_failure: "System failure",
-  client_complaint: "Client complaint",
-  other: "Other",
-};
-
 /** What each origin means, shown under the origin field so the choice is informed. */
-const ORIGIN_HINTS: Record<IncidentOrigin, string> = {
-  customer: "Reported by a client company or an end consumer.",
-  branch: "Detected by warehouse or office staff at a TrackFlow facility.",
-  internal: "Detected internally by technology, leadership or operations.",
-};
-
-export function formatStatusLabel(status: IncidentStatus): string {
-  return STATUS_LABELS[status];
+export function formatStatusLabel(status: IncidentStatus, locale: Locale = "en"): string {
+  return messages[locale].incidents.statuses[status];
 }
 
-export function formatOriginLabel(origin: IncidentOrigin): string {
-  return ORIGIN_LABELS[origin];
+export function formatOriginLabel(origin: IncidentOrigin, locale: Locale = "en"): string {
+  return messages[locale].incidents.origins[origin];
 }
 
-export function formatBranchLabel(branch: IncidentBranch): string {
-  return BRANCH_LABELS[branch];
+export function formatBranchLabel(branch: IncidentBranch, locale: Locale = "en"): string {
+  return messages[locale].incidents.branches[branch];
 }
 
-export function formatCategoryLabel(category: IncidentCategory): string {
-  return CATEGORY_LABELS[category];
+export function formatCategoryLabel(category: IncidentCategory, locale: Locale = "en"): string {
+  return messages[locale].incidents.categories[category];
 }
 
-export function describeOrigin(origin: IncidentOrigin): string {
-  return ORIGIN_HINTS[origin];
+export function describeOrigin(origin: IncidentOrigin, locale: Locale = "en"): string {
+  return messages[locale].incidents.originHints[origin];
 }
 
-export function formatTimestamp(value: string): string {
+export function formatTimestamp(value: string, locale: Locale = "en"): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
 
-  return parsed.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  return formatDateTime(locale, parsed);
 }
 
 /* -----------------------------------------------------------------------------

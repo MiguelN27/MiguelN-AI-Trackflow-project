@@ -1,6 +1,6 @@
 # AI systems inventory
 
-_Taken on 2026-11-30 for the NIST AI-security audit. Ticket: `lead-instr.png` and `stages-todo.png`. Briefing: [AI-integration-secure-practices.md](../../AI-integration-secure-practices.md) §3._
+_Taken on 2026-11-30 for the NIST AI-security audit. Ticket: `lead-instr.png` and `stages-todo.png`. Briefing: [AI-integration-secure-practices.md](../../contexts/AI-integration-secure-practices.md) §3._
 
 This is the register of every TrackFlow component that uses a model, or that controls what reaches one. Each row names two owners:
 - the **business owner** is accountable for what the component does and for the data it handles;

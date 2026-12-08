@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { StateMessage } from "@/components/common/StateMessage";
 import { INCIDENT_ERROR_COPY, describeError } from "@/lib/friendly-error";
 import {
@@ -113,9 +115,10 @@ const STATUS_MARKS: Record<IncidentStatus, { token: string; glyph: string; meani
 };
 
 function StatusBreakdown({ summary }: { summary: IncidentSummary }) {
+  const { locale, t: i18n } = useI18n();
   return (
     <section>
-      <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">By status</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{i18n.modules.byStatus}</h3>
       <dl className="mt-3 grid gap-2 sm:grid-cols-2">
         {INCIDENT_STATUSES.map((status) => {
           const mark = STATUS_MARKS[status];
@@ -135,7 +138,7 @@ function StatusBreakdown({ summary }: { summary: IncidentSummary }) {
               </span>
               <div className="min-w-0 flex-1">
                 <dt className="truncate text-sm font-semibold text-[color:var(--foreground)]">
-                  {formatStatusLabel(status)}
+                  {formatStatusLabel(status, locale)}
                 </dt>
                 <p className="truncate text-xs text-slate-500">{mark.meaning}</p>
               </div>
@@ -151,6 +154,7 @@ function StatusBreakdown({ summary }: { summary: IncidentSummary }) {
 }
 
 export function IncidentSummaryPanel({ reloadToken = 0 }: IncidentSummaryPanelProps) {
+  const { locale, t: i18n } = useI18n();
   const [summary, setSummary] = useState<IncidentSummary | null>(null);
   const [status, setStatus] = useState<AsyncStatus>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -206,7 +210,7 @@ export function IncidentSummaryPanel({ reloadToken = 0 }: IncidentSummaryPanelPr
             id="incident-summary-heading"
             className="text-2xl font-semibold text-[color:var(--foreground)]"
           >
-            Summary
+            {i18n.modules.summary}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Every incident on record, whatever the filters below are showing.
@@ -214,14 +218,14 @@ export function IncidentSummaryPanel({ reloadToken = 0 }: IncidentSummaryPanelPr
         </div>
 
         <span aria-live="polite" className="text-xs text-slate-500">
-          {isRefreshing ? "Refreshing..." : null}
+          {isRefreshing ? i18n.modules.refreshing : null}
         </span>
       </header>
 
       {/* First load: no numbers yet, so the panel says so rather than showing an empty grid. */}
       {status === "loading" && summary === null ? (
         <div className="mt-6">
-          <StateMessage tone="info">Loading the incident metrics...</StateMessage>
+          <StateMessage tone="info">{i18n.modules.loadingMetrics}</StateMessage>
         </div>
       ) : null}
 
@@ -239,9 +243,9 @@ export function IncidentSummaryPanel({ reloadToken = 0 }: IncidentSummaryPanelPr
               onClick={retry}
               className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
             >
-              Retry
+              {i18n.modules.retry}
             </button>
-            {summary ? <p className="mt-3 text-xs">Showing the last figures that loaded.</p> : null}
+            {summary ? <p className="mt-3 text-xs">{i18n.modules.showingLastFigures}</p> : null}
           </StateMessage>
         </div>
       ) : null}
@@ -249,7 +253,7 @@ export function IncidentSummaryPanel({ reloadToken = 0 }: IncidentSummaryPanelPr
       {summary ? (
         <div className={status === "error" ? "mt-6 opacity-60" : "mt-6"}>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Incidents on record
+            {i18n.modules.incidentsOnRecord}
           </p>
           {/* The hero figure: the one number this view leads with. */}
           <p className="mt-1 text-5xl font-semibold leading-none text-[color:var(--foreground)]">
@@ -266,26 +270,26 @@ export function IncidentSummaryPanel({ reloadToken = 0 }: IncidentSummaryPanelPr
 
             <div className="grid gap-8 lg:grid-cols-3">
               <CountBreakdown
-                title="By category"
+                title={i18n.modules.byCategory}
                 rows={INCIDENT_CATEGORIES.map((category) => ({
                   key: category,
-                  label: formatCategoryLabel(category),
+                  label: formatCategoryLabel(category, locale),
                   value: summary.by_category[category],
                 }))}
               />
               <CountBreakdown
-                title="By origin"
+                title={i18n.modules.byOrigin}
                 rows={INCIDENT_ORIGINS.map((origin) => ({
                   key: origin,
-                  label: formatOriginLabel(origin),
+                  label: formatOriginLabel(origin, locale),
                   value: summary.by_origin[origin],
                 }))}
               />
               <CountBreakdown
-                title="By branch"
+                title={i18n.modules.byBranch}
                 rows={INCIDENT_BRANCHES.map((branch) => ({
                   key: branch,
-                  label: formatBranchLabel(branch),
+                  label: formatBranchLabel(branch, locale),
                   value: summary.by_branch[branch],
                 }))}
               />

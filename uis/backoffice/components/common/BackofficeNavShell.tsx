@@ -4,10 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { LanguageSwitch } from "@/components/common/LanguageSwitch";
+import { useI18n } from "@/components/i18n/LocaleProvider";
 import { isStaff } from "@/lib/access";
 import { LOGIN_PATH } from "@/lib/auth-storage";
 import {
-  ACCOUNT_LINKS,
+  accountLinks,
   activeHref,
   DASHBOARD_PATH,
   homeFor,
@@ -79,13 +81,14 @@ function PersonGlyph() {
 }
 
 function CountBadge({ count }: { count: number }) {
+  const { t } = useI18n();
   if (count <= 0) {
     return null;
   }
   return (
     <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[color:var(--brand-accent)] px-1.5 text-[0.7rem] font-bold leading-none text-[color:var(--on-accent)]">
       {count}
-      <span className="sr-only"> new</span>
+      <span className="sr-only">{t.nav.countNew}</span>
     </span>
   );
 }
@@ -127,6 +130,7 @@ const linkActive = "bg-[color:var(--brand-primary)]/10 text-[color:var(--brand-p
  * the email, which moves into its menu.
  */
 export function BackofficeNavShell({ role, account, counts = {}, live }: BackofficeNavShellProps) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const headerRef = useRef<HTMLElement>(null);
   // The open menu belongs to the page it was opened on, so navigating closes it without
@@ -136,11 +140,12 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
 
   const signedIn = role != null;
   const staff = isStaff(role);
-  const sections = sectionsFor(role);
+  const sections = sectionsFor(role, t.navigation);
+  const accountDestinations = accountLinks(t.navigation);
   const hrefs = [
     ...(staff ? [DASHBOARD_PATH] : []),
     ...sections.flatMap((section) => section.links.map((link) => link.href)),
-    ...(signedIn ? ACCOUNT_LINKS.map((link) => link.href) : []),
+    ...(signedIn ? accountDestinations.map((link) => link.href) : []),
   ];
   const currentHref = activeHref(pathname, hrefs);
 
@@ -241,19 +246,19 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
       className="sticky top-0 z-30 border-b border-[color:var(--border-soft)] bg-[color:var(--surface)]/90 backdrop-blur"
     >
       <nav
-        aria-label="Backoffice"
+        aria-label={t.nav.backoffice}
         className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-6 py-3 sm:gap-3 md:px-10"
       >
         {/* A separate app: a plain anchor in the same tab, like "Main website" in the account menu. */}
         <a
           href={WEBSITE_URL}
           onClick={close}
-          title="TrackFlow main website"
+          title={t.nav.logo}
           className="group shrink-0 rounded-[var(--radius-control)]"
         >
           <Image
             src={LOGO_SRC}
-            alt="TrackFlow main website"
+            alt={t.nav.logo}
             width={40}
             height={40}
             unoptimized
@@ -264,7 +269,7 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
 
         {signedIn ? (
           <ul className="hidden flex-1 items-center gap-1 xl:flex">
-            {staff ? <li>{navLink(DASHBOARD_PATH, "Dashboard")}</li> : null}
+            {staff ? <li>{navLink(DASHBOARD_PATH, t.nav.dashboard)}</li> : null}
             {sections.map((section) => {
               if (!staff) {
                 // A customer has no sections to browse, only its few destinations.
@@ -321,7 +326,7 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                       openId === ACCOUNT_MENU ? linkActive : linkIdle
                     }`}
                   >
-                    <span className="sr-only">Account menu for </span>
+                    <span className="sr-only">{t.nav.accountMenu}</span>
                     <PersonGlyph />
                     <span className="truncate font-mono text-xs max-sm:sr-only">{account.email}</span>
                     <Chevron open={openId === ACCOUNT_MENU} />
@@ -332,13 +337,13 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                       className="absolute right-6 top-full z-40 mt-2 w-64 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-2 shadow-[0_18px_50px_rgba(15,23,42,0.14)] sm:right-0"
                     >
                       <p className="px-3 pb-2 pt-1 text-xs text-slate-500">
-                        Signed in as {role === "admin" ? "an administrator" : staff ? "staff" : "a customer"}
+                        {role === "admin" ? t.nav.signedInAdmin : staff ? t.nav.signedInStaff : t.nav.signedInCustomer}
                         <span className="mt-0.5 block truncate font-mono text-[color:var(--foreground)] sm:hidden">
                           {account.email}
                         </span>
                       </p>
                       <ul className="space-y-0.5">
-                        {ACCOUNT_LINKS.map((link) => (
+                        {accountDestinations.map((link) => (
                           <li key={link.href}>{navLink(link.href, link.label, "w-full")}</li>
                         ))}
                         <li className="mt-1 border-t border-[color:var(--border-soft)] pt-1">
@@ -348,7 +353,7 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                             onClick={close}
                             className={`flex w-full items-center justify-between gap-1.5 ${linkBase} ${linkIdle}`}
                           >
-                            Main website
+                            {t.nav.mainWebsite}
                             <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5">
                               <path
                                 d="M6 3h7v7M13 3L4 12"
@@ -370,7 +375,7 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                             }}
                             className={`w-full text-left ${linkBase} ${linkIdle}`}
                           >
-                            Log out
+                            {t.nav.signOut}
                           </button>
                         </li>
                       </ul>
@@ -388,12 +393,13 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                   openId === MOBILE_MENU ? linkActive : linkIdle
                 }`}
               >
-                <span className="max-[379px]:sr-only">Menu</span>
+                <span className="max-[379px]:sr-only">{t.nav.menu}</span>
                 <MenuGlyph />
               </button>
             </>
           ) : null}
 
+          <LanguageSwitch />
           <Link
             href={signedIn ? homeFor(role) : LOGIN_PATH}
             onClick={close}
@@ -405,7 +411,7 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
               TrackFlow
             </span>
             <span className="text-base font-semibold leading-tight text-[color:var(--foreground)] max-[379px]:text-sm">
-              Backoffice
+              {t.nav.backoffice}
             </span>
           </Link>
         </div>
@@ -417,7 +423,7 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
           className="border-t border-[color:var(--border-soft)] px-6 py-4 xl:hidden"
         >
           <div className="mx-auto grid max-w-6xl gap-4 sm:grid-cols-2">
-            {staff ? <div>{navLink(DASHBOARD_PATH, "Dashboard")}</div> : null}
+            {staff ? <div>{navLink(DASHBOARD_PATH, t.nav.dashboard)}</div> : null}
             {sections.map((section) => (
               <div key={section.id}>
                 <p className="px-3 pb-1 font-mono text-[0.65rem] uppercase tracking-[0.18em] text-[color:var(--brand-primary)]">

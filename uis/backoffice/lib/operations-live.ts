@@ -15,6 +15,9 @@
 
 import { ApiError, parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
 import { describeError, type ErrorCopy } from "@/lib/friendly-error";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { messages } from "@/lib/i18n/messages";
 
 export const OPERATIONS_PATH = "/operations";
 const ALERTS_API = "/operations/alerts";
@@ -261,81 +264,64 @@ export function finishBannerExit(rows: readonly BannerRow[], alertId: string): B
 // --- Copy ----------------------------------------------------------------------------------------------
 
 /** "45 min", "2 h 14 min", "3 d 4 h". */
-export function durationLabel(minutes: number): string {
+export function durationLabel(minutes: number, locale: Locale = "en"): string {
   const total = Math.max(0, Math.floor(minutes));
-  if (total < 60) return `${total} min`;
+  const number = (value: number) => formatNumber(locale, value);
+  if (total < 60) return `${number(total)} min`;
   const hours = Math.floor(total / 60);
-  if (hours < 48) return total % 60 ? `${hours} h ${total % 60} min` : `${hours} h`;
+  if (hours < 48) return total % 60 ? `${number(hours)} h ${number(total % 60)} min` : `${number(hours)} h`;
   const days = Math.floor(hours / 24);
-  return hours % 24 ? `${days} d ${hours % 24} h` : `${days} d`;
+  return hours % 24 ? `${number(days)} d ${number(hours % 24)} h` : `${number(days)} d`;
 }
 
 /** "Nov 30, 09:12", with the year when it is not this year's ("Jan 1, 2024, 07:00"). */
-function clock(value: string, now: number): string {
+function clock(value: string, now: number, locale: Locale): string {
   const date = new Date(value);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return new Intl.DateTimeFormat(undefined, {
+  return formatDateTime(locale, date, {
     ...(sameYear ? {} : { year: "numeric" }),
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(date);
+  });
 }
-
-const LAST_NOUN: Record<AlertSource, string> = {
-  warehouse_orders: "last order",
-  scheduled_job: "last completed run",
-  rfp_approval: "waiting since",
-  incidents: "oldest open since",
-};
 
 /**
  * The line under the alert's label: how long, what was expected, and the evidence.
  * "for 2 h 14 min · expected within 2 h (working hours) · last order Nov 30, 09:12".
  */
-export function alertDetail(alert: OperationalAlert, now: number): string {
+export function alertDetail(alert: OperationalAlert, now: number, locale: Locale = "en"): string {
+  const text = messages[locale].operations;
   const since = alert.waiting_since ?? alert.last_activity_at;
   const parts: string[] = [];
-  if (since) parts.push(`for ${durationLabel((now - Date.parse(since)) / 60_000)}`);
-  parts.push(`expected within ${durationLabel(alert.expected_within_minutes)}`);
-  parts.push(since ? `${LAST_NOUN[alert.source]} ${clock(since, now)}` : "never happened yet");
+  if (since) parts.push(text.elapsed(durationLabel((now - Date.parse(since)) / 60_000, locale)));
+  parts.push(text.expected(durationLabel(alert.expected_within_minutes, locale)));
+  parts.push(since ? text.lastActivity[alert.source](clock(since, now, locale)) : text.never);
   const lastRun = alert.details.last_run_status;
-  if (typeof lastRun === "string" && lastRun !== "completed") parts.push(`last run ${lastRun}`);
+  if (typeof lastRun === "string" && lastRun !== "completed") parts.push(text.lastRun(lastRun));
   return parts.join(" · ");
 }
 
-const JOB_NAMES: Record<string, string> = {
-  nightly_export: "The nightly telemetry export",
-  weekly_warehouse_client_performance: "The weekly warehouse & client report",
-};
-
-/** Mirrors `trackflow_shared.incidents.BRANCH_LABELS["en"]`. */
-const BRANCH_NAMES: Record<string, string> = {
-  central: "Central",
-  la_warehouse: "Los Angeles — Warehouse",
-  la_office: "Los Angeles — Office",
-  zaragoza_warehouse: "Zaragoza — Warehouse",
-  zaragoza_office: "Zaragoza — Office",
-};
-
 /** What a resolution means, from the alert's own fields: "Outbound orders resumed at Zaragoza". */
-export function resumedCopy(alert: OperationalAlert): string {
+export function resumedCopy(alert: OperationalAlert, locale: Locale = "en"): string {
+  const text = messages[locale].operations;
   if (alert.resolved_reason === "rule_disabled" || alert.resolved_reason === "rule_removed") {
-    return `No longer watched: ${alert.label}`;
+    return text.notWatched(alert.label);
   }
   const subject = alert.subject;
   switch (alert.source) {
-    case "warehouse_orders": {
-      const what = alert.activity === "outbound_order_created" ? "Outbound orders" : "Inbound receipts";
-      const client = subject.client_id ? ` for ${subject.client_id}` : "";
-      return `${what} resumed at ${subject.warehouse ?? "the warehouse"}${client}`;
-    }
+    case "warehouse_orders":
+      return text.warehouse(alert.activity === "outbound_order_created", subject.warehouse ?? undefined, subject.client_id ?? undefined);
     case "scheduled_job":
-      return `${JOB_NAMES[subject.job_name ?? ""] ?? subject.job_name ?? "The job"} completed again`;
+      return text.job(localizedSubject(text.jobs, subject.job_name));
     case "rfp_approval":
-      return `${subject.owner ?? "The owner"} is no longer holding up ${subject.client_name ?? "the RFP"}`;
+      return text.resumedApproval(subject.owner ?? undefined, subject.client_name ?? undefined);
     case "incidents":
-      return `${BRANCH_NAMES[subject.branch ?? ""] ?? subject.branch ?? "The branch"} picked up its incidents`;
+      return text.resumedIncidents(localizedSubject(messages[locale].incidents.branches, subject.branch));
   }
+}
+
+function localizedSubject(labels: Readonly<Record<string, string>>, code?: string | null) {
+  return code == null ? undefined : Object.hasOwn(labels, code) ? labels[code] : code;
 }

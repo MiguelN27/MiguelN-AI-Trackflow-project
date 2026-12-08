@@ -28,6 +28,7 @@ from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
 
+from services.agent.guardrails.session import Language
 from services.knowledge.models import MAX_QUESTION_LENGTH
 
 # The agent this chat talks to (BRIEFING section 2): the first-line CX agent from
@@ -90,11 +91,13 @@ class AuthenticateData(_Strict):
 class UserMessageData(_Strict):
     session_id: SessionId
     text: ChatText
+    language: Language = "en"
 
 
 class InterruptRequestedData(_Strict):
     session_id: SessionId
     new_input: RedirectText = ""
+    language: Language = "en"
 
 
 class AuthenticateFrame(_Strict):

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { useEffect, useRef, useState } from "react";
 import { describePipelineTriggerError, getPipelineStatus, triggerPipelineRun } from "@/lib/reporting";
 import type { PipelineRunStatus } from "@/types/reporting";
@@ -21,6 +23,7 @@ type Phase =
  * after the request is reported, and hands it to the dashboard so the figures reload.
  */
 export function PipelineRunControl({ onFinished }: { onFinished: (run: PipelineRunStatus) => void }) {
+  const { t: i18n } = useI18n();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const finished = useRef(onFinished);
 
@@ -88,7 +91,7 @@ export function PipelineRunControl({ onFinished }: { onFinished: (run: PipelineR
         aria-busy={busy}
         className="inline-flex min-h-10 items-center rounded-xl bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {busy ? "Recalculating…" : "Recalculate now"}
+        {busy ? i18n.modules.recalculating : i18n.modules.recalculate}
       </button>
       {message ? (
         <p

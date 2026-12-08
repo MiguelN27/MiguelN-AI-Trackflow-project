@@ -1,5 +1,9 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -23,6 +27,7 @@ import type { FieldErrors, RegisterField, RegisterFormValues } from "@/types/aut
 const REGISTER_FIELDS: readonly RegisterField[] = ["email", "password", "name", "phone", "address"];
 
 export default function RegisterPage() {
+  const { locale, t: i18n } = useI18n();
   const router = useRouter();
   const [values, setValues] = useState<RegisterFormValues>(emptyRegisterFormValues());
   const [errors, setErrors] = useState<FieldErrors<RegisterField>>({});
@@ -72,7 +77,7 @@ export default function RegisterPage() {
         setErrors({
           email: describeError(
             registerError,
-            "An account with this email address already exists.",
+            i18n.auth.duplicateAccount,
             GENERAL_ERROR_COPY,
           ).message,
         });
@@ -88,33 +93,33 @@ export default function RegisterPage() {
 
   return (
     <AuthCard
-      title="Create your account"
-      subtitle="Registration creates your credentials and your contact profile in one step."
+      title={i18n.auth.registerTitle}
+      subtitle={i18n.auth.registerSubtitle}
       footer={
         <>
-          Already registered?{" "}
+          {i18n.auth.alreadyRegistered}{" "}
           <Link href={LOGIN_PATH} className="font-semibold text-[color:var(--brand-primary)] hover:underline">
-            Sign in
+            {i18n.auth.signIn}
           </Link>
         </>
       }
     >
       <form className="mt-6 grid gap-4" onSubmit={handleSubmit} noValidate>
         <AuthField
-          label="Email"
+          label={i18n.auth.email}
           type="email"
           autoComplete="email"
-          placeholder="you@trackflow.com"
+          placeholder={i18n.auth.exampleEmail}
           value={values.email}
           onValueChange={(email) => updateValues({ email })}
           error={errors.email}
         />
 
         <AuthField
-          label="Password"
+          label={i18n.auth.password}
           type="password"
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder={i18n.auth.minimumPassword}
           hint={`Minimum ${MIN_PASSWORD_LENGTH} characters.`}
           value={values.password}
           onValueChange={(password) => updateValues({ password })}
@@ -122,10 +127,10 @@ export default function RegisterPage() {
         />
 
         <AuthField
-          label="Confirm password"
+          label={i18n.auth.confirmPassword}
           type="password"
           autoComplete="new-password"
-          placeholder="Repeat your password"
+          placeholder={i18n.auth.repeat}
           value={values.confirmPassword}
           onValueChange={(confirmPassword) => updateValues({ confirmPassword })}
           error={errors.confirmPassword}
@@ -133,11 +138,11 @@ export default function RegisterPage() {
 
         <fieldset className="mt-2 grid gap-4 rounded-2xl border border-dashed border-[color:var(--border-soft)] p-4">
           <legend className="px-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-            Profile (optional)
+            {i18n.auth.optionalProfile}
           </legend>
 
           <AuthField
-            label="Full name"
+            label={i18n.auth.fullName}
             autoComplete="name"
             placeholder="Ana Whitfield"
             value={values.name}
@@ -146,7 +151,7 @@ export default function RegisterPage() {
           />
 
           <AuthField
-            label="Phone"
+            label={i18n.auth.phone}
             type="tel"
             autoComplete="tel"
             placeholder="+34 600 000 000"
@@ -156,7 +161,7 @@ export default function RegisterPage() {
           />
 
           <AuthField
-            label="Address"
+            label={i18n.auth.address}
             autoComplete="street-address"
             placeholder="Calle Ejemplo 1, Zaragoza"
             value={values.address}
@@ -165,14 +170,14 @@ export default function RegisterPage() {
           />
         </fieldset>
 
-        {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+        {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
 
         <button
           type="submit"
           disabled={isSubmitting}
           className="mt-2 rounded-xl bg-[color:var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting ? "Creating account..." : "Create account"}
+          {isSubmitting ? i18n.auth.creating : i18n.auth.createAccount}
         </button>
       </form>
     </AuthCard>

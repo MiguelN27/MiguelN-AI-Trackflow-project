@@ -1,6 +1,147 @@
 # Development Progress
 
-Last updated: 2026-12-04
+Last updated: 2026-12-08
+
+## Update 2026-12-08 — English and Spanish interface
+
+- Added the globe switch and server-read locale cookie to the public website and backoffice.
+- Localized the main website and backoffice screens, several operations workflows, and Tracky's fixed replies. Stored records and earlier chat messages retain their original language.
+- Both production builds, lint checks, 734 frontend tests, and 104 focused Python tests passed. Chromium verified the saved setting, form retention, mid-film switching, and representative Spanish formats with API fixtures.
+- Before release: finish the remaining backoffice copy, audit every route with live demo accounts, and refresh the stale agent recordings. The graph fingerprint now includes the Spanish fixed replies.
+
+## Update 2026-12-08 (evening) - Tracky: the customer support chat on the public website
+
+Goals accomplished.
+- **Ticket:** customers clicking "Support assistant" were sent to the backoffice sign-in. The developer asked for:
+  - the name **Tracky** everywhere the assistant is named;
+  - a full chat page on the website;
+  - a chat bubble with the TrackFlow logo on every page. It opens a widget pinned bottom-right with "Hi, I'm Tracky! How can I help you today?", and the widget can send, receive, minimize and close.
+
+  The approved plan is `TRACKY-PLAN.md` in the repo root.
+- **Decided with the developer:**
+  - Full rename, including the bot's own replies (memory evals re-recorded, paid).
+  - The bubble shows for everyone: visitors get Sign in / Create account.
+  - Minimize keeps the conversation; Close ends it.
+  - References to the 13 context files moved into `contexts/` were fixed.
+- **Agent (backend):**
+  - `AGENT_IDENTITY`, `SCOPE_REDIRECT` and `AGENT_NAME` now say Tracky.
+  - In `input_guard.py`: "Hi Tracky" is small talk, and "stop being Tracky" / "deja de ser Tracky" is an instruction-change attempt.
+  - New `tests/pipelines/harness/test_tracky_name.py` (19 tests).
+  - `data/eval/agent/memory-traces.json` re-recorded for the new graph fingerprint.
+  - Paths fixed: `scope.py` `BRIEFING_PATH`, four tests and the doc links now point to `contexts/`.
+- **Website (`uis/website`):**
+  - `lib/agent-chat.ts`, a copy of the backoffice client on the identity API client.
+  - `lib/tracky.ts`: greeting, starter questions, limits, bubble pages, widget state in `sessionStorage`.
+  - `components/tracky/`:
+    - `TrackyProvider`, in the root layout: one conversation shared by the widget and the page. A session is created only when a signed-in person opens the chat, and signing out ends it.
+    - `TrackyChat`: the greeting, "Tracky is typing…", Stop, starter questions and friendly errors.
+    - `TrackyWidget`:
+      - the bubble, with an unread dot;
+      - a 380×560 panel, a bottom sheet on phones;
+      - Escape minimizes;
+      - the bubble lifts above the film's route rail while that is on screen.
+    - `TrackyPage`, at `/tracky`.
+  - The account menu's "Chat with Tracky" now goes to `/tracky`; `SUPPORT_ASSISTANT_URL` is gone. This resolves item 1 of the entry below.
+- **Both apps:**
+  - `buildChatSocketUrl` resolves a relative API base against the page.
+  - A 429 now reads "You have sent a lot of messages in a short time…".
+  - Error texts say Tracky.
+  - The chat tests moved to `tests/frontend/shared/agent-chat.test.ts`, so they run against both copies.
+  - Icons `minus` and `expand` added to both; the website-only duplicate `chevron` was removed.
+- **Backoffice:** the nav label, the `/knowledge` heading, the StaffGate texts, the Agent insights links and the users-admin texts say Tracky. The route and telemetry ids are unchanged.
+- **Docs:** `docs/agent/agent-chat.md` has a new "Website: Tracky for customers" section. The test paths in `contexts/TESTING.md` and `memory-bank/techContext.md` are updated.
+- **Verification:**
+  - Jest: **website 237**, **backoffice 480**; `tsc` and ESLint clean in both.
+  - pytest: **2740 passed**, 79 failed. The **same 79 fail on the last commit** (checked in a clean worktree):
+    - 74 `test_agent_evals.py`, whose `traces.json` (recorded 2026-11-12) predates the graph at HEAD;
+    - 5 RFP readability tests, because NLTK data is not installed here.
+  - Playwright with a simulated chat server (`routeWebSocket`), every check passing:
+    - visitor prompt;
+    - sign-in round trip back to the open widget;
+    - no session on page view;
+    - typing indicator;
+    - unread dot when minimized;
+    - the conversation kept across minimize, reload and navigation;
+    - `/tracky` sharing the conversation;
+    - Close ending it on the server;
+    - logout;
+    - phone bottom sheet;
+    - film still on;
+    - no rail overlap at 360–1440 px.
+  - Real stack on the rebuilt :3000 with the restarted API, as the demo customer:
+    - "Hi Tracky" got the greeting and "I'm Tracky, TrackFlow's customer support assistant…" (about 3 s);
+    - "How do I return an item?" got the returns policy with sources (4.3 s);
+    - another customer's tracking number got the fixed refusal (0.1 s, no model call).
+
+Still missing / next goals.
+1. **Re-record `data/eval/agent/traces.json`** (`LLM_TIMEOUT_SECONDS=120 npm run agent:record`, paid). It was already stale before this change.
+2. **Install NLTK data** (`npm run rfp:setup`) in the devcontainer.
+3. Tracky answers each message on its own (no earlier turns in the prompt), so a follow-up must repeat the order number or country.
+4. Tracky's knowledge base and redirect line still cover the United States + Spain, while the website says Mexico + Spain.
+5. "TRF-…" references are helpdesk tickets to the guard, not orders. Real tracking numbers are 12-character codes.
+
+## Update 2026-12-08 (later) - Public site header follows who is signed in
+
+Goals accomplished.
+- **Ticket:** in the website header:
+  - Candidates for staff only;
+  - "Sign in" only while nobody is signed in;
+  - "Staff backoffice" removed, with a "Backoffice" link for staff once they sign in.
+
+  The approved plan is `NAVBAR-ACCESS-PLAN.md` in the repo root.
+- **Decided with the developer:**
+  - A signed-in person gets a dropdown with their name: My account, Support assistant (the backoffice's `/knowledge`) and Log out.
+  - The backoffice keeps its own sign-in (separate origin), and no token is ever put in a URL.
+  - After sign-in, staff land on `/candidates` and customers on `/`.
+- **Header per state:**
+  - nobody: Home · Contact · Sign in
+  - customer: Home · Contact · [name]
+  - staff (admin, manager): Home · Candidates · Contact · Backoffice · [name]
+
+  While the session is unknown (server render, first instant), neither Sign in nor staff links are drawn.
+- **Code (`uis/website`):**
+  - `lib/access.ts` (`isStaff`, the same rule as the backoffice).
+  - `lib/site-session.ts`: a store that reads the token and confirms it once per token with `/auth/me`. It never redirects. A 401 means visitor; the API being down means signed in with an unknown role. It re-checks on every route change and on `storage` events (other tabs).
+  - `lib/site-nav.ts`: `navItems`, `BACKOFFICE_URL`, the account links.
+  - `hooks/useSiteSession.ts`, and `hooks/useDetailsDismiss.ts` (extracted from `NavMenu`).
+  - `components/common/NavLinks.tsx` and `AccountMenu.tsx`. `TrackFlowNav` keeps only the logo server-side.
+  - `components/auth/StaffGate.tsx` plus `app/(protected)/candidates/layout.tsx`: customers opening `/candidates` get a notice, and no candidate request is made.
+  - `components/auth/StaffOnly.tsx` hides the film's "Visit candidate tracker" from non-staff.
+  - `LoginPage`: role-based landing, new subtitle. `DEFAULT_AUTHENTICATED_PATH` is now `/`, the same as the backoffice copy.
+- **Verification:**
+  - `tsc` and ESLint clean; Jest **website 186 passed** (16 new in `tests/frontend/website/site-nav.test.ts`).
+  - Playwright with `/auth/me` mocked per role:
+    - header, dropdown and phone menu for visitor, customer, admin and manager;
+    - Log out from Home, from the account page, and from the SessionBar;
+    - the customer notice on `/candidates`;
+    - landing after sign-in;
+    - another tab signing out;
+    - the film still plays at all 11 viewports.
+  - Real demo accounts on the rebuilt :3000: a manager lands on `/candidates` with Candidates and Backoffice, and Backoffice opens the backoffice sign-in; a customer lands on `/` with only their menu.
+
+Still missing / next goals.
+1. The backoffice sign-in page's subtitle says "internal operations workspace", which reads oddly to a customer arriving from "Support assistant". It could be reworded in the backoffice.
+2. The real API's CORS only allows `localhost:3000/3001/5500`, so the website on any other port cannot sign in (expected; noted for testing).
+
+## Update 2026-12-08 - Home page: Contact link in the header, customer-facing copy on the scroll film
+
+Goals accomplished.
+- **Ticket:** the developer asked for (1) a Contact link in the public site's header that scrolls to the contact form ("Share your details"), and (2) new text on the six slides of the home page's scroll film, written for future customers who may not be technical. The film itself, its styles and its animations had to stay exactly as they were. The approved plan is `HOME-PAGE-UPDATE-PLAN.md` in the repo root. Branch `feature/ui-redesign`.
+- **Decided with the developer:** countries are **Mexico + Spain** (Monterrey and Zaragoza; 8 carriers). Some context files say Los Angeles instead; facts that only name LA are left out or worded without the city. "Last mile" and "Returns" keep their place in the film but get plain-language text. The headline is "From click to doorstep, logistics made easy".
+- **Contact link:** new `uis/website/components/common/ContactLink.tsx`. On `/` it glides to `#contact` (an instant jump under reduced motion); from other pages it is a plain link to `/#contact`. It sits in `TrackFlowNav` (desktop row and phone menu) between Candidates and Sign in. `ParcelJourney` now re-lands on any hash target once the film changes the page height, not only on targets inside the film, so `/#contact` lands on the form.
+- **Slides** (`uis/website/components/corporate/journey/stations.ts`): Start · Our services · Our coverage · Last mile · Returns · Why TrackFlow. Every fact is from `./contexts`: 2009, 130 people, 2 countries / 2 warehouses / 8 carriers, 3–5 business days standard and 24–48 h express, the 90% on-time commitment with compensation, automatic return labels, the 30-day window, resell / recondition / dispose, pay-per-space storage with 30 free days, and 24/7 help. The buttons read "Talk to our team". Anchors are `journey-our-services`, `journey-coverage` and `journey-why`.
+- **Markup:** `Journey.tsx` has a shared `ListPanel` (the Start slide's tile list), now also used by Our services and Why TrackFlow. No CSS, world drawing or film logic changed.
+- **Verification:**
+  - `tsc` and ESLint clean; Jest **website 170 passed**.
+  - Playwright at 11 viewports: the film runs everywhere. It now also runs on 360 px phones, which fell back to stills before because the old Start text was 5–16 px too tall. The tightest slide keeps at least 16 px of room.
+  - Screenshots of all six slides at desktop and phone sizes. The tiles flip and no panel overflows.
+  - Contact works from `/`, from `/candidates`, from a direct `/#contact`, from the phone menu (the menu closes) and under reduced motion.
+  - Keyboard focus still brings a hidden slide up, and the console shows no errors.
+
+Still missing / next goals.
+1. The sections below the film still use internal language ("Outcomes expected from modernization", "TrackFlow is building the next stage of logistics"). They could be rewritten for customers the same way, if the developer wants.
+2. The context files disagree on the second market (Mexico vs Los Angeles); the developer may want to align them.
+3. Rebuild the website (`next build`) before the next demo so `next start` on :3000 serves the new copy.
 
 ## Update 2026-12-04 (later) - Capstone readiness: everything merged, every module reachable from the backoffice home
 

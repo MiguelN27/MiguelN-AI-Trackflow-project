@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { GENERAL_ERROR_COPY, describeError } from "@/lib/friendly-error";
 import { parseRateInput } from "@/lib/supplier";
 import { updateSupplierRate } from "@/services/suppliers-service";
@@ -16,6 +18,7 @@ type SupplierRateEditorProps = {
  * from elsewhere — remounts the field with the stored value instead of syncing it in an effect.
  */
 export function SupplierRateEditor({ supplier, onUpdated }: SupplierRateEditorProps) {
+  const { t: i18n } = useI18n();
   const [rateInput, setRateInput] = useState(String(supplier.rate_per_shipment));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +30,7 @@ export function SupplierRateEditor({ supplier, onUpdated }: SupplierRateEditorPr
     event.preventDefault();
 
     if (parsedRate === null) {
-      setError("Rate must be greater than 0.");
+      setError(i18n.modules.positiveRate);
       return;
     }
 
@@ -52,7 +55,7 @@ export function SupplierRateEditor({ supplier, onUpdated }: SupplierRateEditorPr
     <form className="flex flex-col gap-1" onSubmit={handleSubmit}>
       <div className="flex items-center gap-2">
         <label className="sr-only" htmlFor={`rate-${supplier.id}`}>
-          Rate per shipment for {supplier.name}
+          {i18n.suppliers.rateFor(supplier.name)}
         </label>
         <span className="font-mono text-xs text-slate-500">{supplier.currency}</span>
         <input
@@ -73,7 +76,7 @@ export function SupplierRateEditor({ supplier, onUpdated }: SupplierRateEditorPr
           disabled={isSaving || isUnchanged}
           className="rounded-lg border border-[color:var(--border-soft)] px-2.5 py-1 text-xs font-semibold text-[color:var(--brand-primary)] transition hover:bg-[color:var(--brand-primary)]/10 disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {isSaving ? "Saving..." : "Save"}
+          {isSaving ? i18n.modules.saving : i18n.modules.save}
         </button>
       </div>
 

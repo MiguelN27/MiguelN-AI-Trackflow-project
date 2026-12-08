@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
 import { Icon } from "@/components/common/Icon";
 import { StateMessage } from "@/components/common/StateMessage";
 import {
@@ -32,6 +35,7 @@ import { useParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 export default function CandidateDetailPage() {
+  const { locale, t: i18n } = useI18n();
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
 
@@ -49,9 +53,9 @@ export default function CandidateDetailPage() {
   const [newNote, setNewNote] = useState("");
 
   const [candidateFetchStatus, setCandidateFetchStatus] = useState<AsyncStatus>("idle");
-  const [candidateFetchError, setCandidateFetchError] = useState<string | null>(null);
+  const [candidateFailure, setCandidateFailure] = useState<{ cause: unknown } | null>(null);
   const [notesFetchStatus, setNotesFetchStatus] = useState<AsyncStatus>("idle");
-  const [notesFetchError, setNotesFetchError] = useState<string | null>(null);
+  const [notesFailure, setNotesFailure] = useState<{ cause: unknown } | null>(null);
 
   const [isSubmittingCandidateForm, setIsSubmittingCandidateForm] = useState(false);
   const [isSavingRecord, setIsSavingRecord] = useState(false);
@@ -59,14 +63,20 @@ export default function CandidateDetailPage() {
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
 
   const [candidateFormError, setCandidateFormError] = useState<string | null>(null);
-  const [candidateFormSuccess, setCandidateFormSuccess] = useState<string | null>(null);
+  const [candidateFormSuccess, setCandidateFormSuccess] = useState(false);
   const [recordActionError, setRecordActionError] = useState<string | null>(null);
-  const [recordActionSuccess, setRecordActionSuccess] = useState<string | null>(null);
+  const [recordActionSuccess, setRecordActionSuccess] = useState(false);
   const [noteActionError, setNoteActionError] = useState<string | null>(null);
-  const [noteActionSuccess, setNoteActionSuccess] = useState<string | null>(null);
+  const [noteActionSuccess, setNoteActionSuccess] = useState<"noteAdded" | "noteDeleted" | null>(null);
 
   const [candidateAttempt, setCandidateAttempt] = useState(0);
   const [notesAttempt, setNotesAttempt] = useState(0);
+  const candidateFetchError = candidateFailure
+    ? describeError(candidateFailure.cause, i18n.candidates.loadError, RECORDS_ERROR_COPY, locale).message
+    : null;
+  const notesFetchError = notesFailure
+    ? describeError(notesFailure.cause, i18n.candidates.notesError, RECORDS_ERROR_COPY, locale).message
+    : null;
 
   const retryCandidate = useCallback(() => setCandidateAttempt((current) => current + 1), []);
   const retryNotes = useCallback(() => setNotesAttempt((current) => current + 1), []);
@@ -82,7 +92,7 @@ export default function CandidateDetailPage() {
 
     async function loadCandidate() {
       setCandidateFetchStatus("loading");
-      setCandidateFetchError(null);
+      setCandidateFailure(null);
 
       try {
         const loadedCandidate = await fetchCandidateById(id);
@@ -100,7 +110,7 @@ export default function CandidateDetailPage() {
           return;
         }
 
-        setCandidateFetchError(describeError(loadError, "Could not load this candidate.", RECORDS_ERROR_COPY).message);
+        setCandidateFailure({ cause: loadError });
         setCandidateFetchStatus("error");
       }
     }
@@ -121,7 +131,7 @@ export default function CandidateDetailPage() {
 
     async function loadNotes() {
       setNotesFetchStatus("loading");
-      setNotesFetchError(null);
+      setNotesFailure(null);
 
       try {
         const loadedNotes = await fetchCandidateNotes(id);
@@ -136,9 +146,7 @@ export default function CandidateDetailPage() {
           return;
         }
 
-        setNotesFetchError(
-          describeError(loadError, "Could not load the notes for this candidate.", RECORDS_ERROR_COPY).message,
-        );
+        setNotesFailure({ cause: loadError });
         setNotesFetchStatus("error");
       }
     }
@@ -164,7 +172,7 @@ export default function CandidateDetailPage() {
 
     setIsSavingRecord(true);
     setRecordActionError(null);
-    setRecordActionSuccess(null);
+    setRecordActionSuccess(false);
 
     try {
       const updatedCandidate = await updateCandidateStatusStage(id, payload);
@@ -174,10 +182,10 @@ export default function CandidateDetailPage() {
       setCandidateFormValues(getCandidateFormValues(nextCandidate));
       setStatusValue(getCandidateStatus(nextCandidate));
       setStageValue(getCandidateStage(nextCandidate));
-      setRecordActionSuccess("Status and stage updated.");
+      setRecordActionSuccess(true);
     } catch (updateError) {
       setRecordActionError(
-        describeError(updateError, "Could not update the status and stage. Try again.", RECORDS_ERROR_COPY).message,
+        describeError(updateError, i18n.candidates.statusError, RECORDS_ERROR_COPY, locale).message,
       );
     } finally {
       setIsSavingRecord(false);
@@ -194,13 +202,13 @@ export default function CandidateDetailPage() {
     const validationError = validateCandidateForm(candidateFormValues);
     if (validationError) {
       setCandidateFormError(validationError);
-      setCandidateFormSuccess(null);
+      setCandidateFormSuccess(false);
       return;
     }
 
     setIsSubmittingCandidateForm(true);
     setCandidateFormError(null);
-    setCandidateFormSuccess(null);
+    setCandidateFormSuccess(false);
 
     try {
       const nextCandidatePayload = applyCandidateFormValues(candidate, candidateFormValues);
@@ -211,10 +219,10 @@ export default function CandidateDetailPage() {
       setCandidateFormValues(getCandidateFormValues(nextCandidate));
       setStatusValue(getCandidateStatus(nextCandidate));
       setStageValue(getCandidateStage(nextCandidate));
-      setCandidateFormSuccess("Candidate details updated successfully.");
+      setCandidateFormSuccess(true);
     } catch (updateError) {
       setCandidateFormError(
-        describeError(updateError, "Could not save the candidate details. Try again.", RECORDS_ERROR_COPY).message,
+        describeError(updateError, i18n.candidates.saveError, RECORDS_ERROR_COPY, locale).message,
       );
     } finally {
       setIsSubmittingCandidateForm(false);
@@ -244,7 +252,7 @@ export default function CandidateDetailPage() {
       createdNote = await createCandidateNote(id, noteContent);
       isSaved = true;
     } catch (createError) {
-      setNoteActionError(describeError(createError, "Could not add the note. Try again.", RECORDS_ERROR_COPY).message);
+      setNoteActionError(describeError(createError, i18n.candidates.addNoteError, RECORDS_ERROR_COPY, locale).message);
     } finally {
       setIsSavingNote(false);
     }
@@ -256,7 +264,7 @@ export default function CandidateDetailPage() {
     // The note is saved from here on, so the draft is cleared before anything
     // else can fail - a resubmit would otherwise add it twice.
     setNewNote("");
-    setNoteActionSuccess("Note added successfully.");
+    setNoteActionSuccess("noteAdded");
 
     if (createdNote) {
       const note = createdNote;
@@ -280,9 +288,9 @@ export default function CandidateDetailPage() {
     try {
       await deleteCandidateNote(id, noteId);
       setNotes((currentNotes) => currentNotes.filter((note) => note.id !== noteId));
-      setNoteActionSuccess("Note deleted successfully.");
+      setNoteActionSuccess("noteDeleted");
     } catch (deleteError) {
-      setNoteActionError(describeError(deleteError, "Could not delete the note. Try again.", RECORDS_ERROR_COPY).message);
+      setNoteActionError(describeError(deleteError, i18n.candidates.deleteNoteError, RECORDS_ERROR_COPY, locale).message);
     } finally {
       setDeletingNoteId(null);
     }
@@ -326,10 +334,10 @@ export default function CandidateDetailPage() {
             className="-ml-1 mb-4 inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-1 py-0.5 text-sm font-semibold text-white underline-offset-4 hover:underline"
           >
             <Icon name="arrow-left" className="h-4 w-4" />
-            Back to candidates
+            {i18n.candidates.back}
           </Link>
-          <h1 className="font-display text-[clamp(2rem,4vw,2.75rem)]">Candidate Detail</h1>
-          <p className="tabular mt-2 break-all text-sm">Candidate ID: {id || "-"}</p>
+          <h1 className="font-display text-[clamp(2rem,4vw,2.75rem)]">{i18n.candidates.detail}</h1>
+          <p className="tabular mt-2 break-all text-sm">{i18n.candidates.id} {id || "-"}</p>
         </div>
       </header>
 
@@ -337,11 +345,11 @@ export default function CandidateDetailPage() {
 
         {!id ? (
           <StateMessage tone="error">
-            This link does not name a candidate. Go back to the candidate list and open one from there.
+            {i18n.candidates.missingId}
           </StateMessage>
         ) : null}
 
-        {candidateFetchStatus === "loading" ? <StateMessage tone="info">Loading candidate...</StateMessage> : null}
+        {candidateFetchStatus === "loading" ? <StateMessage tone="info">{i18n.candidates.loading}</StateMessage> : null}
 
         {candidateFetchStatus === "error" && candidateFetchError ? (
           <StateMessage tone="error">
@@ -351,7 +359,7 @@ export default function CandidateDetailPage() {
               onClick={retryCandidate}
               className="btn-danger mt-3"
             >
-              Try again
+              {i18n.candidates.retry}
             </button>
           </StateMessage>
         ) : null}
@@ -367,22 +375,22 @@ export default function CandidateDetailPage() {
 
               <form className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={handleRecordUpdate}>
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Status</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.status}</span>
                   <input
                     value={statusValue}
                     onChange={(event) => setStatusValue(event.target.value)}
                     className="field w-full"
-                    placeholder="Update candidate status"
+                    placeholder={i18n.candidates.updateStatus}
                   />
                 </label>
 
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Stage</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.stage}</span>
                   <input
                     value={stageValue}
                     onChange={(event) => setStageValue(event.target.value)}
                     className="field w-full"
-                    placeholder="Update pipeline stage"
+                    placeholder={i18n.candidates.updateStage}
                   />
                 </label>
 
@@ -391,7 +399,7 @@ export default function CandidateDetailPage() {
                   disabled={isSavingRecord}
                   className="btn-primary"
                 >
-                  {isSavingRecord ? "Saving..." : "Save changes"}
+                  {isSavingRecord ? i18n.candidates.saving : i18n.candidates.save}
                 </button>
               </form>
 
@@ -403,39 +411,39 @@ export default function CandidateDetailPage() {
 
               {recordActionSuccess ? (
                 <StateMessage tone="success" className="mt-4">
-                  {recordActionSuccess}
+                  {i18n.candidates.statusSaved}
                 </StateMessage>
               ) : null}
             </section>
 
             <section className="panel p-5 sm:p-6">
               <div>
-                <h2 className="font-display text-[1.5rem] text-[color:var(--ink)]">Edit candidate data</h2>
-                <p className="mt-1 text-sm text-[color:var(--ink-muted)]">Update the main profile fields and save the record with PUT /records/:id.</p>
+                <h2 className="font-display text-[1.5rem] text-[color:var(--ink)]">{i18n.candidates.edit}</h2>
+                <p className="mt-1 text-sm text-[color:var(--ink-muted)]">{i18n.candidates.editDescription}</p>
               </div>
 
               <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={handleCandidateSave}>
                 <label className="block text-sm text-[color:var(--ink-muted)] sm:col-span-2">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Full name</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.fullName}</span>
                   <input
                     value={candidateFormValues.fullName}
                     onChange={(event) => {
-                      setCandidateFormSuccess(null);
+                      setCandidateFormSuccess(false);
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, fullName: event.target.value }));
                     }}
                     className="field w-full"
-                    placeholder="Candidate full name"
+                    placeholder={i18n.candidates.fullNamePlaceholder}
                   />
                 </label>
 
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Email</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.email}</span>
                   <input
                     type="email"
                     value={candidateFormValues.email}
                     onChange={(event) => {
-                      setCandidateFormSuccess(null);
+                      setCandidateFormSuccess(false);
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, email: event.target.value }));
                     }}
@@ -445,44 +453,44 @@ export default function CandidateDetailPage() {
                 </label>
 
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Position</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.position}</span>
                   <input
                     value={candidateFormValues.position}
                     onChange={(event) => {
-                      setCandidateFormSuccess(null);
+                      setCandidateFormSuccess(false);
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, position: event.target.value }));
                     }}
                     className="field w-full"
-                    placeholder="Applied position"
+                    placeholder={i18n.candidates.appliedPosition}
                   />
                 </label>
 
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Status</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.status}</span>
                   <input
                     value={candidateFormValues.status}
                     onChange={(event) => {
-                      setCandidateFormSuccess(null);
+                      setCandidateFormSuccess(false);
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, status: event.target.value }));
                     }}
                     className="field w-full"
-                    placeholder="Current status"
+                    placeholder={i18n.candidates.currentStatus}
                   />
                 </label>
 
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Stage</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.stage}</span>
                   <input
                     value={candidateFormValues.stage}
                     onChange={(event) => {
-                      setCandidateFormSuccess(null);
+                      setCandidateFormSuccess(false);
                       setCandidateFormError(null);
                       setCandidateFormValues((currentValues) => ({ ...currentValues, stage: event.target.value }));
                     }}
                     className="field w-full"
-                    placeholder="Pipeline stage"
+                    placeholder={i18n.candidates.pipelineStage}
                   />
                 </label>
 
@@ -492,20 +500,20 @@ export default function CandidateDetailPage() {
                     disabled={isSubmittingCandidateForm}
                     className="btn-primary"
                   >
-                    {isSubmittingCandidateForm ? "Saving candidate..." : "Save candidate data"}
+                    {isSubmittingCandidateForm ? i18n.candidates.savingCandidate : i18n.candidates.saveCandidate}
                   </button>
                 </div>
               </form>
 
               {candidateFormError ? (
                 <StateMessage tone="error" className="mt-4">
-                  {candidateFormError}
+                  {localizeApiMessage(candidateFormError, locale)}
                 </StateMessage>
               ) : null}
 
               {candidateFormSuccess ? (
                 <StateMessage tone="success" className="mt-4">
-                  {candidateFormSuccess}
+                  {i18n.candidates.detailsSaved}
                 </StateMessage>
               ) : null}
             </section>
@@ -513,15 +521,15 @@ export default function CandidateDetailPage() {
             <section className="panel p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-[1.5rem] text-[color:var(--ink)]">Notes</h2>
-                  <p className="mt-1 text-sm text-[color:var(--ink-muted)]">Track conversation history and recruiting context.</p>
+                  <h2 className="font-display text-[1.5rem] text-[color:var(--ink)]">{i18n.candidates.notes}</h2>
+                  <p className="mt-1 text-sm text-[color:var(--ink-muted)]">{i18n.candidates.notesDescription}</p>
                 </div>
-                {notesFetchStatus === "loading" ? <p className="text-sm text-[color:var(--ink-muted)]">Loading notes...</p> : null}
+                {notesFetchStatus === "loading" ? <p className="text-sm text-[color:var(--ink-muted)]">{i18n.candidates.loadingNotes}</p> : null}
               </div>
 
               <form className="mt-4 space-y-3" onSubmit={handleAddNote}>
                 <label className="block text-sm text-[color:var(--ink-muted)]">
-                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">Add note</span>
+                  <span className="mb-1.5 block font-semibold text-[color:var(--ink)]">{i18n.candidates.addNote}</span>
                   <textarea
                     value={newNote}
                     onChange={(event) => {
@@ -530,11 +538,11 @@ export default function CandidateDetailPage() {
                       setNewNote(event.target.value);
                     }}
                     className="min-h-28 field w-full"
-                    placeholder="Write a note for this candidate"
+                    placeholder={i18n.candidates.writeNote}
                   />
                 </label>
                 <button type="submit" disabled={isSavingNote || !newNote.trim()} className="btn-primary">
-                  {isSavingNote ? "Adding..." : "Add note"}
+                  {isSavingNote ? i18n.candidates.adding : i18n.candidates.addNote}
                 </button>
               </form>
 
@@ -546,7 +554,7 @@ export default function CandidateDetailPage() {
                     onClick={retryNotes}
                     className="btn-danger mt-3"
                   >
-                    Try again
+                    {i18n.candidates.retry}
                   </button>
                 </StateMessage>
               ) : null}
@@ -559,13 +567,13 @@ export default function CandidateDetailPage() {
 
               {noteActionSuccess ? (
                 <StateMessage tone="success" className="mt-4">
-                  {noteActionSuccess}
+                  {i18n.candidates[noteActionSuccess]}
                 </StateMessage>
               ) : null}
 
               {notesFetchStatus === "success" && notes.length === 0 ? (
                 <p className="mt-5 border-t border-[color:var(--hairline)] pt-5 text-sm text-[color:var(--ink-muted)]">
-                  No notes have been added for this candidate yet.
+                  {i18n.candidates.noNotes}
                 </p>
               ) : null}
 
@@ -586,7 +594,7 @@ export default function CandidateDetailPage() {
                           disabled={deletingNoteId === note.id}
                           className="btn-secondary shrink-0"
                         >
-                          {deletingNoteId === note.id ? "Deleting..." : "Delete"}
+                          {deletingNoteId === note.id ? i18n.candidates.deleting : i18n.candidates.delete}
                         </button>
                       </div>
                     </li>

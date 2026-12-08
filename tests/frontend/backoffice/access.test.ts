@@ -1,12 +1,12 @@
 import { ADMIN_PATHS, CUSTOMER_HOME, canOpen, isAdmin, isStaff, visibleLinks } from "@/lib/access";
 
 // OWASP Top 10 audit, SEC-07: the backoffice shows a customer account only its own account
-// and the support assistant. The API refuses the rest on its own (SEC-01, SEC-02).
+// and Tracky, the support assistant. The API refuses the rest on its own (SEC-01, SEC-02).
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/reporting", label: "Weekly report" },
-  { href: "/knowledge", label: "Support assistant" },
+  { href: "/knowledge", label: "Tracky" },
   { href: "/rfp", label: "RFP intake" },
   { href: "/incidents", label: "Incidents" },
   { href: "/suppliers", label: "Suppliers" },
@@ -64,9 +64,9 @@ describe("canOpen", () => {
 });
 
 describe("visibleLinks", () => {
-  it("shows a customer only the support assistant and the profile", () => {
+  it("shows a customer only Tracky and the profile", () => {
     expect(visibleLinks(LINKS, "user").map((link) => link.label)).toEqual([
-      "Support assistant",
+      "Tracky",
       "Profile",
     ]);
   });

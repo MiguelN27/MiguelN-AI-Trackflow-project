@@ -76,8 +76,8 @@ describe("who sees which sections", () => {
     expect(sectionsFor(null)).toEqual([]);
   });
 
-  it("shows a customer the support assistant only", () => {
-    expect(labels("user")).toEqual([["Incidents & support", ["Support assistant"]]]);
+  it("shows a customer Tracky only", () => {
+    expect(labels("user")).toEqual([["Incidents & support", ["Tracky"]]]);
   });
 
   it("shows a manager every staff section but not Admin", () => {
@@ -92,7 +92,7 @@ describe("who sees which sections", () => {
     expect(sectionsFor("admin").map((section) => section.id)).toEqual(NAV_SECTIONS.map((section) => section.id));
   });
 
-  it("sends staff home to the dashboard and customers to the assistant", () => {
+  it("sends staff home to the dashboard and customers to Tracky", () => {
     expect(homeFor("admin")).toBe(DASHBOARD_PATH);
     expect(homeFor("manager")).toBe(DASHBOARD_PATH);
     expect(homeFor("user")).toBe("/knowledge");

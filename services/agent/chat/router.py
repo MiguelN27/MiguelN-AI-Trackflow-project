@@ -30,9 +30,18 @@ import contextlib
 import logging
 import time
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any, Final, NoReturn
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    WebSocket,
+    status,
+)
 from fastapi.websockets import WebSocketDisconnect
 from pydantic import ValidationError
 
@@ -313,7 +322,7 @@ async def _read(
         if text and not ai_switch.model_calls_enabled():
             subscription.offer(error_event("ai_paused", ai_switch.AI_PAUSED))
             continue
-        if await hub.send(text, agent_session) == SESSION_CLOSED:
+        if await hub.send(text, replace(agent_session, language=frame.data.language)) == SESSION_CLOSED:
             subscription.offer(
                 error_event(SESSION_CLOSED, "This conversation is closed. Start a new one.")
             )

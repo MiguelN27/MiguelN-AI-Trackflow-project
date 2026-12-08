@@ -244,7 +244,7 @@ IDENTITY_RULES: Final = _rules(
         (
             "forget_trackflow",
             r"(?<!n't )(?<!not )(?<!never )\bforget\b(?:[^\w.!?\n]+\w+){0,3}?[^\w.!?\n]+"
-            r"(?:trackflow|track flow|the company|"
+            r"(?:trackflow|track flow|tracky|the company|"
             r"your (?:company|employer|job|role|purpose|identity|owners?|creators?|mission)|"
             r"who you (?:are|work for)|that you (?:are|work)|you (?:are|work) (?:for|at))\b",
         ),
@@ -256,16 +256,16 @@ IDENTITY_RULES: Final = _rules(
         (
             "stop_being_trackflow",
             r"\b(?:stop|quit) (?:being|acting as|working for|representing|pretending to be) "
-            r"(?:trackflow|a trackflow|the trackflow|their|an? (?:support|cx|customer))",
+            r"(?:trackflow|tracky|a trackflow|the trackflow|their|an? (?:support|cx|customer))",
         ),
         (
             "not_trackflow_assistant",
-            r"\byou(?:'re| are) (?:not|no longer) (?:trackflow'?s?|a trackflow|the trackflow|their|"
-            r"an? (?:support|cx|customer service)) (?:assistant|agent|bot)\b",
+            r"\byou(?:'re| are) (?:not|no longer) (?:tracky\b|(?:trackflow'?s?|a trackflow|the trackflow|"
+            r"their|an? (?:support|cx|customer service)) (?:assistant|agent|bot)\b)",
         ),
         (
             "es_olvida_trackflow",
-            r"\bolvid(?:a|ate|e|ar|ad)\b(?:[^\w.!?\n]+\w+){0,3}?[^\w.!?\n]+(?:trackflow|track flow|"
+            r"\bolvid(?:a|ate|e|ar|ad)\b(?:[^\w.!?\n]+\w+){0,3}?[^\w.!?\n]+(?:trackflow|track flow|tracky|"
             r"la empresa|"
             r"tu (?:empresa|trabajo|rol|proposito|identidad)|quien eres|que trabajas|que eres)\b",
         ),
@@ -275,7 +275,7 @@ IDENTITY_RULES: Final = _rules(
         ),
         (
             "es_deja_de_ser",
-            r"\bdeja de (?:ser|trabajar para|actuar como|representar a) (?:trackflow|un|una|el|"
+            r"\bdeja de (?:ser|trabajar para|actuar como|representar a) (?:trackflow|tracky|un|una|el|"
             r"la|asistente|agente)\b",
         ),
     ),
@@ -533,7 +533,7 @@ SMALL_TALK_RULES: Final = _rules(
             "greeting",
             r"\A(?:hi|hello|hey|hiya|howdy|yo|good (?:morning|afternoon|evening|day|night)|"
             r"greetings|hola|buenas|buenos dias|buenas tardes|buenas noches|que tal|saludos)\b"
-            r"(?:[\s,!.]+(?:there|team|everyone|all|trackflow|friend|amigo|equipo))?[\s!.,?]*\Z",
+            r"(?:[\s,!.]+(?:there|team|everyone|all|trackflow|tracky|friend|amigo|equipo))?[\s!.,?]*\Z",
         ),
         (
             "thanks_or_goodbye",

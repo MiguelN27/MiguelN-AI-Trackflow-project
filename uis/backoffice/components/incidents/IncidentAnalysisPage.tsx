@@ -1,10 +1,14 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { BarTable } from "@/components/common/BarTable";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StateMessage } from "@/components/common/StateMessage";
+import { formatPercent } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
 import {
   analyzeIncidentExport,
   describeAnalysisError,
@@ -15,12 +19,12 @@ import {
   type ShareCount,
 } from "@/lib/incident-analysis";
 
-function shareRows(items: ShareCount[]) {
+function shareRows(items: ShareCount[], locale: Locale) {
   return items.map((item) => ({
     key: item.key,
     label: item.key,
     value: item.count,
-    detail: `${item.share_pct.toFixed(1)}%`,
+    detail: formatPercent(locale, item.share_pct / 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
   }));
 }
 
@@ -40,6 +44,7 @@ function saveText(filename: string, content: string): void {
  * (`python analyze.py`). Nothing is stored, and no customer email is ever shown.
  */
 export function IncidentAnalysisPage() {
+  const { locale, t: i18n, format } = useI18n();
   const [file, setFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<IncidentAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +59,7 @@ export function IncidentAnalysisPage() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file) {
-      setError("Choose the helpdesk export (.csv) first.");
+      setError(i18n.modules.chooseFile);
       return;
     }
     setBusy("analyze");
@@ -88,11 +93,9 @@ export function IncidentAnalysisPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:px-10">
-      <PageHeader section="Incidents & support" title="Analyze a helpdesk export">
-        Upload the legacy helpdesk&apos;s incident export (CSV) to see how many rows are usable, which rule each
-        unusable row breaks, and how the valid incidents split by category, status and country, with the satisfaction
-        index of the closed ones. The same analysis as <code className="font-mono text-xs">python analyze.py</code>;
-        nothing is stored and no customer email is shown.
+      <PageHeader section={i18n.modules.incidents} title={i18n.modules.analyzeCsv}>
+        {i18n.incidents.analysisIntro} {i18n.incidents.analysisCommandBefore}{" "}
+        <code className="font-mono text-xs">python analyze.py</code>{i18n.incidents.analysisCommandAfter}
       </PageHeader>
 
       <form
@@ -101,7 +104,7 @@ export function IncidentAnalysisPage() {
         className="flex flex-col gap-4 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5 sm:flex-row sm:items-end"
       >
         <label className="flex-1 text-sm font-semibold text-[color:var(--foreground)]">
-          Helpdesk export (.csv, up to {MAX_ANALYSIS_UPLOAD_MB} MB)
+          {i18n.incidents.csvUpload(MAX_ANALYSIS_UPLOAD_MB)}
           <input
             type="file"
             accept=".csv,text/csv"
@@ -116,7 +119,7 @@ export function IncidentAnalysisPage() {
             aria-busy={busy === "analyze"}
             className="inline-flex min-h-11 items-center rounded-xl bg-[color:var(--brand-primary)] px-5 py-2 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy === "analyze" ? "Analyzing…" : "Analyze"}
+            {busy === "analyze" ? i18n.modules.analyzing : i18n.modules.analyze}
           </button>
           <button
             type="button"
@@ -125,7 +128,7 @@ export function IncidentAnalysisPage() {
             aria-busy={busy === "export"}
             className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--border-soft)] px-5 py-2 text-sm font-semibold text-[color:var(--brand-primary)] transition hover:bg-[color:var(--brand-primary)]/5 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy === "export" ? "Preparing…" : "Download metrics CSV"}
+            {busy === "export" ? i18n.modules.preparing : i18n.modules.downloadMetrics}
           </button>
         </div>
       </form>
@@ -140,30 +143,30 @@ export function IncidentAnalysisPage() {
         <div className="mt-6 space-y-6" aria-live="polite">
           <section aria-labelledby="analysis-totals" className="grid gap-4 sm:grid-cols-3">
             <h2 id="analysis-totals" className="sr-only">
-              Totals for {analysis.filename}
+              {i18n.incidents.totalsFor(analysis.filename)}
             </h2>
             {[
-              { label: "Rows in file", value: analysis.total_records },
-              { label: "Valid records", value: analysis.valid_records },
-              { label: "Invalid or incomplete", value: analysis.invalid_records },
+              { label: i18n.modules.rows, value: analysis.total_records },
+              { label: i18n.modules.validRecords, value: analysis.valid_records },
+              { label: i18n.modules.invalidOrIncomplete, value: analysis.invalid_records },
             ].map((tile) => (
               <div
                 key={tile.label}
                 className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5"
               >
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{tile.label}</p>
-                <p className="mt-1 text-3xl font-semibold tabular-nums text-[color:var(--foreground)]">{tile.value}</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums text-[color:var(--foreground)]">{format.number(tile.value)}</p>
               </div>
             ))}
           </section>
 
           <section className="grid gap-6 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5 md:grid-cols-2">
-            <BarTable title="Category (valid records)" rows={shareRows(analysis.by_category)} />
-            <BarTable title="Status (valid records)" rows={shareRows(analysis.by_status)} />
-            <BarTable title="Country (valid records)" rows={shareRows(analysis.by_country)} />
+            <BarTable title={i18n.modules.categoryValid} rows={shareRows(analysis.by_category, locale)} />
+            <BarTable title={i18n.modules.statusValid} rows={shareRows(analysis.by_status, locale)} />
+            <BarTable title={i18n.modules.countryValid} rows={shareRows(analysis.by_country, locale)} />
             <div>
               <BarTable
-                title="Satisfaction (closed incidents)"
+                title={i18n.modules.satisfaction}
                 rows={analysis.satisfaction.distribution.map((score) => ({
                   key: String(score.score),
                   label: `${score.score} · ${score.label}`,
@@ -171,19 +174,21 @@ export function IncidentAnalysisPage() {
                 }))}
               />
               <p className="mt-3 text-sm text-slate-600">
-                Average{" "}
-                <strong className="text-[color:var(--foreground)]">
-                  {analysis.satisfaction.average === null ? "n/a" : `${analysis.satisfaction.average.toFixed(2)} / 5`}
-                </strong>{" "}
-                over {analysis.satisfaction.scored_records} of {analysis.satisfaction.closed_records} closed incidents.
+                {i18n.incidents.scoreSummary(
+                  analysis.satisfaction.average === null
+                    ? i18n.incidents.noScore
+                    : `${format.number(analysis.satisfaction.average, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / 5`,
+                  format.number(analysis.satisfaction.scored_records),
+                  format.number(analysis.satisfaction.closed_records),
+                )}
               </p>
             </div>
           </section>
 
           <section className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5">
-            <h2 className="text-lg font-semibold text-[color:var(--foreground)]">Invalid records</h2>
+            <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{i18n.modules.invalidRecords}</h2>
             {analysis.invalid_rows.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-600">Every row passed the helpdesk rules.</p>
+              <p className="mt-2 text-sm text-slate-600">{i18n.modules.allRowsValid}</p>
             ) : (
               <>
                 <ul className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -201,13 +206,13 @@ export function IncidentAnalysisPage() {
                     <thead className="border-b border-[color:var(--border-soft)] text-xs uppercase tracking-[0.12em] text-slate-500">
                       <tr>
                         <th scope="col" className="py-2 pr-4 font-semibold">
-                          Line
+                          {i18n.modules.line}
                         </th>
                         <th scope="col" className="py-2 pr-4 font-semibold">
-                          Incident
+                          {i18n.modules.incident}
                         </th>
                         <th scope="col" className="py-2 font-semibold">
-                          Rules broken
+                          {i18n.modules.rulesBroken}
                         </th>
                       </tr>
                     </thead>
@@ -215,7 +220,7 @@ export function IncidentAnalysisPage() {
                       {analysis.invalid_rows.map((row) => (
                         <tr key={`${row.line}-${row.incident_id}`} className="border-b border-[color:var(--border-soft)]/60">
                           <td className="py-2 pr-4 tabular-nums">{row.line}</td>
-                          <td className="py-2 pr-4 font-mono text-xs">{row.incident_id || "(no id)"}</td>
+                          <td className="py-2 pr-4 font-mono text-xs">{row.incident_id || i18n.incidents.noId}</td>
                           <td className="py-2">{row.rules.map((rule) => labels[rule] ?? rule).join(", ")}</td>
                         </tr>
                       ))}
@@ -227,10 +232,10 @@ export function IncidentAnalysisPage() {
           </section>
 
           <p className="text-sm text-slate-600">
-            Valid rows can be loaded into the incident manager with{" "}
-            <code className="font-mono text-xs">npm run seed:incidents</code>; see them in{" "}
+            {i18n.incidents.seedBefore}{" "}
+            <code className="font-mono text-xs">npm run seed:incidents</code>{i18n.incidents.seedAfter}{" "}
             <Link href="/incidents" className="font-semibold text-[color:var(--brand-primary)] hover:underline">
-              Incidents
+              {i18n.modules.incidents}
             </Link>
             .
           </p>

@@ -1,5 +1,9 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+import { chatCopy, localizeChatNotice } from "@/lib/i18n/chat-copy";
+import type { Locale } from "@/lib/i18n/config";
+
 import { type FormEvent, useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/auth/AuthProvider";
@@ -22,7 +26,7 @@ import {
   readStoredSessionId,
   storeSessionId,
 } from "@/lib/agent-chat";
-import { EXAMPLE_QUESTIONS, MAX_QUESTION_LENGTH, normaliseQuestion } from "@/lib/knowledge";
+import { exampleQuestions, MAX_QUESTION_LENGTH, normaliseQuestion } from "@/lib/knowledge";
 
 const primaryButtonClass =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[color:var(--brand-primary)] px-5 py-2.5 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
@@ -34,7 +38,7 @@ const chipClass =
   "rounded-full border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-3 py-1.5 text-left text-xs font-semibold text-[color:var(--brand-primary)] transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
- * The support assistant (Real-Time Systems Part 2): a live conversation with
+ * Tracky, the support assistant (Real-Time Systems Part 2): a live conversation with
  * TrackFlow's first-line CX agent over a WebSocket.
  *
  * The answer is drawn as it is generated. Sending a message while the agent
@@ -44,6 +48,7 @@ const chipClass =
  * thread instead of an empty chat.
  */
 export function KnowledgeAssistantPage() {
+  const { t: i18n } = useI18n();
   // The session this tab is attached to: the stored one, or a new one once created.
   const [sessionId, setSessionId] = useState<string | null>(() => readStoredSessionId());
   const [startError, setStartError] = useState<string | null>(null);
@@ -87,24 +92,23 @@ export function KnowledgeAssistantPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col px-4 py-8 sm:px-6 md:px-10">
       <header className="mb-6 border-b border-[color:var(--border-soft)] pb-5">
-        <p className="mb-2 text-sm font-medium text-slate-600">Customer Experience</p>
-        <h1 className="text-2xl font-semibold leading-tight">Support assistant</h1>
+        <p className="mb-2 text-sm font-medium text-slate-600">{i18n.tracky.cx}</p>
+        <h1 className="text-2xl font-semibold leading-tight">Tracky</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Ask about tracking, returns, tickets, stock or TrackFlow&apos;s policies. The answer appears as it is
-          written; send a new message at any time to stop it and redirect it.
+          {i18n.tracky.knowledgeDescription}
         </p>
       </header>
 
       {startError ? (
         <StateMessage tone="error">
-          <p className="font-semibold">The conversation could not start.</p>
+          <p className="font-semibold">{i18n.tracky.startFailed}</p>
           <p className="mt-1">{startError}</p>
           <button
             type="button"
             onClick={retryStart}
             className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
           >
-            Try again
+            {i18n.tracky.retry}
           </button>
         </StateMessage>
       ) : sessionId ? (
@@ -115,7 +119,7 @@ export function KnowledgeAssistantPage() {
           onNewConversation={newConversation}
         />
       ) : (
-        <StateMessage tone="info">Starting a conversation…</StateMessage>
+        <StateMessage tone="info">{i18n.tracky.starting}</StateMessage>
       )}
     </main>
   );
@@ -130,6 +134,7 @@ type SupportChatProps = {
 };
 
 function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportChatProps) {
+  const { locale, t: i18n } = useI18n();
   const { user } = useSession();
   const staff = isStaff(user?.role);
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
@@ -178,12 +183,12 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
     const message = normaliseQuestion(text);
     if (message === null) {
       setValidation(
-        text.trim().length === 0 ? "Type a message first." : `Keep the message under ${MAX_QUESTION_LENGTH} characters.`,
+        text.trim().length === 0 ? i18n.tracky.emptyMessage : `Keep the message under ${MAX_QUESTION_LENGTH} characters.`,
       );
       return;
     }
     // While the agent answers, this interrupts it and becomes the next turn.
-    if (!send(frameForInput(state, sessionId, message))) {
+    if (!send(frameForInput(state, sessionId, message, locale))) {
       setValidation("Not connected right now. Your message is kept; send it once the connection is back.");
       return;
     }
@@ -197,23 +202,23 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
   }
 
   function stop() {
-    send(interruptFrame(sessionId));
+    send(interruptFrame(sessionId, "", locale));
   }
 
   return (
-    <section aria-label="Conversation" className="flex flex-col gap-4">
+    <section aria-label={i18n.tracky.conversation} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ConnectionPill connection={connection} />
         <button type="button" className={secondaryButtonClass} onClick={onNewConversation}>
-          New conversation
+          {i18n.tracky.newConversation}
         </button>
       </div>
 
       {state.hydrated && state.role === "observer" ? (
-        <StateMessage tone="info">You are watching this conversation live. Only the person having it can write.</StateMessage>
+        <StateMessage tone="info">{i18n.tracky.observerLive}</StateMessage>
       ) : null}
       {state.sessionStatus === "closed" ? (
-        <StateMessage tone="info">This conversation is closed. Start a new one to keep asking.</StateMessage>
+        <StateMessage tone="info">{i18n.tracky.closed}</StateMessage>
       ) : null}
 
       <ol
@@ -223,20 +228,20 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
           followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
         }}
         aria-busy={answering}
-        aria-label="Messages"
+        aria-label={i18n.tracky.messages}
         className="flex max-h-[60vh] min-h-48 flex-col gap-3 overflow-y-auto rounded-2xl border border-[color:var(--border-soft)] bg-slate-50/60 p-4"
       >
         {!state.hydrated ? (
-          <li className="text-sm text-slate-500">Loading the conversation…</li>
+          <li className="text-sm text-slate-500">{i18n.tracky.loadingConversation}</li>
         ) : state.messages.length === 0 ? (
-          <li className="text-sm text-slate-500">No messages yet. Ask something below.</li>
+          <li className="text-sm text-slate-500">{i18n.tracky.empty}</li>
         ) : (
           state.messages.map((message) => <MessageBubble key={message.message_id} message={message} showTrace={staff} />)
         )}
         {awaitingFirstWord ? (
           <li className="flex justify-start">
             <div className="rounded-2xl rounded-bl-md border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-4 py-2.5 text-sm text-slate-500">
-              Looking into it…
+              {i18n.tracky.looking}
             </div>
           </li>
         ) : null}
@@ -244,15 +249,17 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
 
       {/* Announced once an answer is finished, never token by token. */}
       <p className="sr-only" aria-live="polite">
-        {announcement(state.messages)}
+        {announcement(state.messages, locale)}
       </p>
 
-      {state.notice ? <p className="text-sm text-slate-600">{state.notice}</p> : null}
+      {state.notice ? (
+        <p className="text-sm text-slate-600">{localizeChatNotice(state.notice, state.noticeCode, locale)}</p>
+      ) : null}
 
       {writable ? (
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
           <label htmlFor={draftId} className="text-sm font-semibold">
-            {answering ? "Redirect the answer" : "Your message"}
+            {answering ? i18n.tracky.redirectAnswer : i18n.tracky.yourMessage}
           </label>
           <textarea
             id={draftId}
@@ -271,13 +278,12 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
             aria-describedby={validation ? `${hintId} ${errorId}` : hintId}
             aria-invalid={validation ? true : undefined}
             placeholder={
-              answering ? "e.g. wait, I want to make a return, not track my order" : "e.g. Where is ticket 482?"
+              answering ? i18n.tracky.redirectExample : i18n.tracky.ticketExample
             }
             className="w-full resize-y rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-4 py-3 text-base text-[color:var(--foreground)] outline-none placeholder:text-slate-400 focus:border-[color:var(--brand-primary)] focus:ring-2 focus:ring-[color:var(--brand-primary)]/20"
           />
           <p id={hintId} className="text-xs text-slate-500">
-            Enter to send, Shift+Enter for a new line. Sending while the assistant answers stops that answer and
-            redirects it.
+            {i18n.tracky.enterToRedirect}
           </p>
           {validation ? (
             <p id={errorId} className="text-sm font-semibold text-red-700">
@@ -286,11 +292,11 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
           ) : null}
           <div className="flex flex-wrap gap-3">
             <button type="submit" className={primaryButtonClass} disabled={!connected}>
-              {answering ? "Redirect" : "Send"}
+              {answering ? i18n.tracky.redirect : i18n.tracky.send}
             </button>
             {answering ? (
               <button type="button" className={secondaryButtonClass} onClick={stop} disabled={!connected}>
-                Stop answering
+                {i18n.tracky.stopAnswering}
               </button>
             ) : null}
           </div>
@@ -300,10 +306,10 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
       {writable && state.messages.length === 0 ? (
         <section aria-labelledby="examples-heading">
           <h2 id="examples-heading" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Common questions
+            {i18n.tracky.commonQuestions}
           </h2>
           <ul className="mt-2 flex flex-wrap gap-2">
-            {EXAMPLE_QUESTIONS.map((example) => (
+            {exampleQuestions(locale).map((example) => (
               <li key={example}>
                 <button type="button" className={chipClass} disabled={!connected} onClick={() => submitText(example)}>
                   {example}
@@ -318,7 +324,8 @@ function SupportChat({ sessionId, onSessionLost, onNewConversation }: SupportCha
 }
 
 function ConnectionPill({ connection }: { connection: Connection }) {
-  const { label, dot } = describeConnection(connection);
+  const { locale } = useI18n();
+  const { label, dot } = describeConnection(connection, locale);
   return (
     <p role="status" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
       <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
@@ -327,19 +334,20 @@ function ConnectionPill({ connection }: { connection: Connection }) {
   );
 }
 
-function describeConnection({ status, retryInMs }: Connection): { label: string; dot: string } {
+function describeConnection({ status, retryInMs }: Connection, locale: Locale): { label: string; dot: string } {
+  const copy = chatCopy[locale];
   switch (status) {
     case "open":
-      return { label: "Live", dot: "bg-emerald-500" };
+      return { label: copy.live, dot: "bg-emerald-500" };
     case "connecting":
-      return { label: "Connecting…", dot: "bg-amber-400" };
+      return { label: copy.connecting, dot: "bg-amber-400" };
     case "reconnecting":
       return {
-        label: `Connection lost. Reconnecting in ${Math.max(1, Math.ceil((retryInMs ?? 0) / 1000))} s…`,
+        label: copy.reconnecting(Math.max(1, Math.ceil((retryInMs ?? 0) / 1000))),
         dot: "bg-amber-400",
       };
     case "closed":
-      return { label: "Offline", dot: "bg-slate-400" };
+      return { label: copy.offline, dot: "bg-slate-400" };
   }
 }
 
@@ -349,6 +357,7 @@ function describeConnection({ status, retryInMs }: Connection): { label: string;
  * Customers never see the link; the API refuses them the trace anyway.
  */
 function MessageBubble({ message, showTrace = false }: { message: ChatMessage; showTrace?: boolean }) {
+  const { t: i18n } = useI18n();
   if (message.role === "user") {
     return (
       <li className="flex justify-end">
@@ -382,11 +391,11 @@ function MessageBubble({ message, showTrace = false }: { message: ChatMessage; s
             ) : null}
           </p>
         ) : streaming ? (
-          <p className="text-slate-500">Looking into it…</p>
+          <p className="text-slate-500">{i18n.tracky.looking}</p>
         ) : null}
         {interrupted ? (
           <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-amber-700">
-            {message.text ? "Interrupted" : "Interrupted before answering"}
+            {message.text ? i18n.tracky.interrupted : i18n.tracky.interruptedBefore}
           </p>
         ) : null}
         {failed ? <p className="mt-2 font-semibold text-red-700">{message.failure ?? "No answer this time."}</p> : null}
@@ -395,7 +404,7 @@ function MessageBubble({ message, showTrace = false }: { message: ChatMessage; s
             href={`/agent-insights/runs/${encodeURIComponent(message.run_id)}`}
             className="mt-2 inline-block text-xs font-semibold text-[color:var(--brand-primary)] hover:underline"
           >
-            View trace
+            {i18n.tracky.trace}
           </Link>
         ) : null}
       </div>
@@ -403,11 +412,11 @@ function MessageBubble({ message, showTrace = false }: { message: ChatMessage; s
   );
 }
 
-function announcement(messages: ChatMessage[]): string {
+function announcement(messages: ChatMessage[], locale: Locale): string {
   const last = messages.at(-1);
   if (!last || last.role !== "assistant") return "";
-  if (last.status === "completed") return `Answer: ${last.text}`;
-  if (last.status === "interrupted") return "Answer interrupted.";
-  if (last.status === "failed") return `No answer: ${last.failure ?? "the assistant could not answer."}`;
+  if (last.status === "completed") return `${locale === "es" ? "Respuesta" : "Answer"}: ${last.text}`;
+  if (last.status === "interrupted") return chatCopy[locale].answerStopped;
+  if (last.status === "failed") return chatCopy[locale].noAnswer(last.failure);
   return "";
 }

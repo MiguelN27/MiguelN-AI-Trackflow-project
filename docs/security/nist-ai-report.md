@@ -1,6 +1,6 @@
 # NIST AI-security report: TrackFlow's AI systems
 
-**Date:** 2026-11-30 · **Branch:** `feature/nist-security-practices` · **Audited commit:** `26a565f` (the code merged to `main` as PR #9) · **Ticket:** `lead-instr.png` and `stages-todo.png` (Compliance Lead → AI Engineering Team) · **Briefing:** [AI-integration-secure-practices.md](../../AI-integration-secure-practices.md) · **Framework:** NIST Cybersecurity Framework 2.0 (Govern, Identify, Protect, Detect, Respond, Recover)
+**Date:** 2026-11-30 · **Branch:** `feature/nist-security-practices` · **Audited commit:** `26a565f` (the code merged to `main` as PR #9) · **Ticket:** `lead-instr.png` and `stages-todo.png` (Compliance Lead → AI Engineering Team) · **Briefing:** [AI-integration-secure-practices.md](../../contexts/AI-integration-secure-practices.md) · **Framework:** NIST Cybersecurity Framework 2.0 (Govern, Identify, Protect, Detect, Respond, Recover)
 
 **Result.** Twelve AI components were inventoried, each with a business and a technical owner, and every place where external text reaches a model was mapped (13 inputs).
 

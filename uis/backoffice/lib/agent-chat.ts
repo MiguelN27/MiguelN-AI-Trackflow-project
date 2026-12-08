@@ -20,7 +20,7 @@
  *   the server said the token or the session is no good.
  */
 
-import { buildApiUrl, parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
+import { ApiError, buildApiUrl, parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
 import { handleUnauthorized, readToken } from "@/lib/auth-storage";
 import { describeError, type ErrorCopy } from "@/lib/friendly-error";
 
@@ -161,6 +161,7 @@ export type ChatState = {
   hydrated: boolean;
   /** The last protocol error the server sent this connection, if any. */
   notice: string | null;
+  noticeCode?: string;
 };
 
 export const initialChatState: ChatState = {
@@ -216,7 +217,7 @@ export function chatReducer(state: ChatState, event: ServerEvent): ChatState {
         run_id: null,
         created_at: new Date().toISOString(),
       };
-      return { ...state, sessionStatus: "active", notice: null, messages: [...state.messages, message] };
+      return { ...state, sessionStatus: "active", notice: null, noticeCode: undefined, messages: [...state.messages, message] };
     }
     case "token_chunk": {
       const existing = state.messages.find((message) => message.message_id === event.data.message_id);
@@ -264,7 +265,7 @@ export function chatReducer(state: ChatState, event: ServerEvent): ChatState {
         })),
       };
     case "error":
-      return { ...state, notice: event.data.message };
+      return { ...state, notice: event.data.message, noticeCode: event.data.code };
   }
 }
 
@@ -286,24 +287,27 @@ export function authenticateFrame(token: string): string {
   return JSON.stringify({ event: "authenticate", data: { token } });
 }
 
-export function userMessageFrame(sessionId: string, text: string): string {
-  return JSON.stringify({ event: "user_message", data: { session_id: sessionId, text } });
+export function userMessageFrame(sessionId: string, text: string, language?: "en" | "es"): string {
+  return JSON.stringify({ event: "user_message", data: { session_id: sessionId, text, language } });
 }
 
-export function interruptFrame(sessionId: string, newInput = ""): string {
-  return JSON.stringify({ event: "interrupt_requested", data: { session_id: sessionId, new_input: newInput } });
+export function interruptFrame(sessionId: string, newInput = "", language?: "en" | "es"): string {
+  return JSON.stringify({ event: "interrupt_requested", data: { session_id: sessionId, new_input: newInput, language } });
 }
 
 /** What sending `text` means right now: a new turn, or redirecting the answer in progress. */
-export function frameForInput(state: ChatState, sessionId: string, text: string): string {
-  return isAnswering(state) ? interruptFrame(sessionId, text) : userMessageFrame(sessionId, text);
+export function frameForInput(state: ChatState, sessionId: string, text: string, language?: "en" | "es"): string {
+  return isAnswering(state) ? interruptFrame(sessionId, text, language) : userMessageFrame(sessionId, text, language);
 }
 
 // --- Where to connect ------------------------------------------------------------------
 
 /** The socket URL for a session: the API's origin with ws(s)://. The token never goes in it. */
 export function buildChatSocketUrl(sessionId: string): string {
-  const url = new URL(buildApiUrl(CHAT_SOCKET_PATH));
+  // A relative base (Compose serves the API under the page's own origin, as `/backend`)
+  // resolves against the page; an absolute one ignores the second argument.
+  const origin = typeof window !== "undefined" && window.location ? window.location.origin : undefined;
+  const url = new URL(buildApiUrl(CHAT_SOCKET_PATH), origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.searchParams.set("session_id", sessionId);
   return url.toString();
@@ -533,12 +537,16 @@ export class ChatConnection {
 }
 
 export const CHAT_ERROR_COPY: ErrorCopy = {
-  offline: "Could not reach the support assistant. Check your connection and try again.",
+  offline: "Could not reach Tracky. Check your connection and try again.",
   server:
-    "The support assistant is unavailable right now. Please try again in a moment, and contact TrackFlow Tech if it keeps happening.",
+    "Tracky is unavailable right now. Please try again in a moment, and contact TrackFlow Tech if it keeps happening.",
 };
+
+/** The per-account limit (30 a minute, 300 a day): every new conversation counts towards it. */
+export const CHAT_RATE_LIMITED = "You have sent a lot of messages in a short time. Please wait a minute and try again.";
 
 export function describeChatError(error: unknown): string {
   if (error instanceof ChatSessionResponseError) return error.message;
+  if (error instanceof ApiError && error.status === 429) return CHAT_RATE_LIMITED;
   return describeError(error, "Could not start a conversation. Please try again.", CHAT_ERROR_COPY).message;
 }

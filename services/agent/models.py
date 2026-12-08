@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from services.agent.guardrails.session import Language
 from services.agent.memory.store import Memory
 from services.agent.tracing import GuardrailSummary, RunTrace, TraceEvent
 from services.knowledge.models import MAX_QUESTION_LENGTH
@@ -18,6 +19,7 @@ class AgentQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     question: AgentQuestionText
+    language: Language = "en"
     # The conversation to continue, as an earlier answer returned it; omitted, a new
     # one starts. A pending memory proposal lives in its conversation, so the reply
     # to "Want me to remember this?" must be sent with the same id.

@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
 import { formatStatusLabel } from "@/lib/supplier";
 import type { SupplierStatus } from "@/types/supplier";
 
@@ -11,6 +14,7 @@ const statusClassMap: Record<SupplierStatus, string> = {
 };
 
 export function SupplierStatusBadge({ status }: SupplierStatusBadgeProps) {
+  const { locale } = useI18n();
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClassMap[status]}`}
@@ -19,7 +23,7 @@ export function SupplierStatusBadge({ status }: SupplierStatusBadgeProps) {
         aria-hidden="true"
         className={`h-1.5 w-1.5 rounded-full ${status === "active" ? "bg-emerald-500" : "bg-amber-500"}`}
       />
-      {formatStatusLabel(status)}
+      {formatStatusLabel(status, locale)}
     </span>
   );
 }

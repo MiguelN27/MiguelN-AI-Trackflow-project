@@ -161,3 +161,15 @@ it("treats a week without orders as a 0% rate, not a division by zero", () => {
   expect(kpiIsEmpty("discrepancy_rate", totals)).toBe(true);
   expect(kpiIsEmpty("inbound_units_count", totals)).toBe(false);
 });
+
+it("makes Spanish summary labels agree with zero, one, and many", () => {
+  for (const [count, copy] of [
+    [0, "0 unidades recibidas"],
+    [1, "1 unidad recibida"],
+    [4200, "4.200 unidades recibidas"],
+  ] as const) {
+    const totals = weekTotals([{ ...stride, inbound_units_count: count }]);
+    expect(formatKpiTotal("inbound_units_count", totals, "es")).toBe(copy);
+  }
+  expect(formatKpiValue("discrepancy_rate", stride, "es")).toMatch(/^37,5\s% \(3 de 8 órdenes\)$/);
+});

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
@@ -9,31 +11,35 @@ import { useFlowTelemetry } from "@/hooks/useFlowTelemetry";
 import { ApiError } from "@/lib/api-client";
 import { createInboundOrder, createOutboundOrder, describeInventoryError, getProduct, getProducts, INVENTORY_PATH, MAX_QUANTITY, quantityError } from "@/lib/inventory";
 import { trackOrderCreated, trackOrderRejected, trackServerRejection, trackStockAvailability } from "@/lib/inventory-telemetry";
-import type { OrderDirection, Product } from "@/types/inventory";
+import type { InboundOrder, OrderDirection, OutboundOrder, Product } from "@/types/inventory";
 
 export function InventoryOrderForm({ direction }: { direction: OrderDirection }) {
+  const { locale, t: i18n, format } = useI18n();
   const outbound = direction === "outbound";
-  const label = outbound ? "Outbound" : "Inbound";
   const flow = useFlowTelemetry(outbound ? "outbound_order" : "inbound_order", outbound ? "inventory_outbound_order" : "inventory_inbound_order");
   const search = useLocationSearch();
   const initialProduct = new URLSearchParams(search ?? "").get("product_id") ?? "";
   const [products, setProducts] = useState<Product[] | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
+  const [listFailure, setListFailure] = useState<{ cause: unknown } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [productId, setProductId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [initialProductUnavailable, setInitialProductUnavailable] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<InboundOrder | OutboundOrder | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stockAttempt, setStockAttempt] = useState(0);
-  const [stock, setStock] = useState<{ productId: string; attempt: number; value?: number; error?: string } | null>(null);
+  const [stock, setStock] = useState<{ productId: string; attempt: number; value?: number; failure?: { cause: unknown } } | null>(null);
   const selectionTouched = useRef(false);
   const submitting = useRef(false);
   const currentStock = stock?.productId === productId && stock.attempt === stockAttempt ? stock : null;
+  const listError = listFailure ? describeInventoryError(listFailure.cause, locale).message : null;
+  const productError = initialProductUnavailable ? i18n.inventory.missingProduct : fieldErrors.product_id;
   const available = currentStock?.value;
   const exceedsStock = outbound && available !== undefined && Number(quantity) > available;
-  const quantityMessage = fieldErrors.quantity || (exceedsStock ? `Only ${available?.toLocaleString()} units are available. Reduce the quantity.` : null);
+  const stockLimit = exceedsStock ? i18n.inventory.stockLimit(available, format.number(available)) : null;
+  const quantityMessage = fieldErrors.quantity || stockLimit;
   const productsRef = useRef<Product[] | null>(null);
 
   useEffect(() => {
@@ -50,7 +56,7 @@ export function InventoryOrderForm({ direction }: { direction: OrderDirection })
       if (active) setStock({ productId, attempt: stockAttempt, value: fetched.current_stock });
     }).catch((failure: unknown) => {
       trackStockAvailability("outbound_form", product, null, startedAt);
-      if (active) setStock({ productId, attempt: stockAttempt, error: describeInventoryError(failure).message });
+      if (active) setStock({ productId, attempt: stockAttempt, failure: { cause: failure } });
     });
     return () => { active = false; };
   }, [outbound, productId, stockAttempt]);
@@ -62,22 +68,23 @@ export function InventoryOrderForm({ direction }: { direction: OrderDirection })
       setProducts(items);
       if (!selectionTouched.current && initialProduct) {
         if (items.some(({ id }) => id === initialProduct)) setProductId(initialProduct);
-        else setFieldErrors({ product_id: "That product is not available. Select a product from the list." });
+        else setInitialProductUnavailable(true);
       }
     }).catch((failure: unknown) => {
-      if (active) setListError(describeInventoryError(failure).message);
+      if (active) setListFailure({ cause: failure });
     });
     return () => { active = false; };
   }, [initialProduct, attempt]);
 
   function retryProducts() {
     setProducts(null);
-    setListError(null);
+    setListFailure(null);
     setAttempt((current) => current + 1);
   }
 
   function selectProduct(value: string) {
     selectionTouched.current = true;
+    setInitialProductUnavailable(false);
     flow.fieldEdited("product_id");
     setProductId(value);
     setQuantity("");
@@ -91,11 +98,12 @@ export function InventoryOrderForm({ direction }: { direction: OrderDirection })
     event.preventDefault();
     if (submitting.current) return;
     const errors: Record<string, string> = {};
-    if (!products?.some(({ id }) => id === productId)) errors.product_id = "Select a product.";
-    const invalidQuantity = quantityError(quantity);
+    setInitialProductUnavailable(false);
+    if (!products?.some(({ id }) => id === productId)) errors.product_id = i18n.inventory.selectProduct;
+    const invalidQuantity = quantityError(quantity, locale);
     if (invalidQuantity) errors.quantity = invalidQuantity;
-    if (outbound && available === undefined) errors.quantity = "Wait for current stock to load before submitting.";
-    if (exceedsStock) errors.quantity = `Only ${available?.toLocaleString()} units are available. Reduce the quantity.`;
+    if (outbound && available === undefined) errors.quantity = i18n.inventory.waitForStock;
+    if (stockLimit) errors.quantity = stockLimit;
     setFieldErrors(errors);
     setFormError(null);
     setConfirmation(null);
@@ -129,11 +137,11 @@ export function InventoryOrderForm({ direction }: { direction: OrderDirection })
       setQuantity("");
       setStock(null);
       setFieldErrors({});
-      setConfirmation(`${label} order registered: ${created.quantity.toLocaleString()} units of ${created.product_name} (${created.warehouse}).`);
+      setConfirmation(created);
     } catch (failure) {
       flow.submitFailed();
       trackServerRejection(direction, failure, selected, Number(quantity), available ?? null);
-      const described = describeInventoryError(failure);
+      const described = describeInventoryError(failure, locale);
       if (outbound && failure instanceof ApiError && failure.status === 400) {
         described.fieldErrors.quantity = described.fieldErrors.quantity || described.message;
         setStockAttempt((current) => current + 1);
@@ -147,37 +155,37 @@ export function InventoryOrderForm({ direction }: { direction: OrderDirection })
   }
 
   return (
-    <InventoryPageShell title={`${label} order`}>
+    <InventoryPageShell title={outbound ? i18n.modules.outboundOrder : i18n.modules.inboundOrder}>
       <div className="mb-6 flex flex-wrap gap-3">
-        <Link className={inventoryButtonClass} href={`${INVENTORY_PATH}/products`}>Products</Link>
-        <Link className={inventoryButtonClass} href={`${INVENTORY_PATH}/orders`}>Orders history</Link>
+        <Link className={inventoryButtonClass} href={`${INVENTORY_PATH}/products`}>{i18n.modules.products}</Link>
+        <Link className={inventoryButtonClass} href={`${INVENTORY_PATH}/orders`}>{i18n.modules.orderHistory}</Link>
       </div>
       <div className="max-w-xl">
-        {listError ? <div className="mb-5" role="alert"><StateMessage tone="error">{listError}<div className="mt-3"><button className={inventoryButtonClass} onClick={retryProducts}>Try again</button></div></StateMessage></div> : null}
-        {!products && !listError ? <p className="mb-5 text-sm text-slate-600" role="status">Loading products...</p> : null}
-        {products?.length === 0 ? <StateMessage tone="info">No products are available for an order.</StateMessage> : null}
-        {confirmation ? <div className="mb-5" role="status"><StateMessage tone="success">{confirmation}</StateMessage></div> : null}
+        {listError ? <div className="mb-5" role="alert"><StateMessage tone="error">{listError}<div className="mt-3"><button className={inventoryButtonClass} onClick={retryProducts}>{i18n.modules.retryAgain}</button></div></StateMessage></div> : null}
+        {!products && !listError ? <p className="mb-5 text-sm text-slate-600" role="status">{i18n.modules.loadingProducts}</p> : null}
+        {products?.length === 0 ? <StateMessage tone="info">{i18n.modules.noProductsOrder}</StateMessage> : null}
+        {confirmation ? <div className="mb-5" role="status"><StateMessage tone="success">{i18n.inventory.orderRegistered(outbound, confirmation.quantity, format.number(confirmation.quantity), confirmation.product_name, confirmation.warehouse)}</StateMessage></div> : null}
         {formError ? <div className="mb-5" role="alert"><StateMessage tone="error">{formError}</StateMessage></div> : null}
         <form className="grid gap-5" onSubmit={submit} noValidate aria-busy={isSubmitting}>
           <div>
-            <label htmlFor="product" className="mb-2 block text-sm font-semibold">Product</label>
-            <select id="product" value={productId} onChange={(event) => selectProduct(event.target.value)} required disabled={isSubmitting || !products?.length} className={inventoryControlClass} aria-invalid={Boolean(fieldErrors.product_id)} aria-describedby={fieldErrors.product_id ? "product-error" : undefined}>
-              <option value="">Select a product</option>
+            <label htmlFor="product" className="mb-2 block text-sm font-semibold">{i18n.modules.product}</label>
+            <select id="product" value={productId} onChange={(event) => selectProduct(event.target.value)} required disabled={isSubmitting || !products?.length} className={inventoryControlClass} aria-invalid={Boolean(productError)} aria-describedby={productError ? "product-error" : undefined}>
+              <option value="">{i18n.modules.selectProduct}</option>
               {products?.map((product) => <option key={product.id} value={product.id}>{product.name} / {product.sku} / {product.warehouse}</option>)}
             </select>
-            {fieldErrors.product_id ? <p id="product-error" role="alert" className="mt-2 text-sm text-red-700">{fieldErrors.product_id}</p> : null}
+            {productError ? <p id="product-error" role="alert" className="mt-2 text-sm text-red-700">{productError}</p> : null}
           </div>
           {outbound ? (
             <div className="border-y border-[color:var(--border-soft)] py-4" aria-live="polite">
-              <p className="text-sm font-semibold">Current stock</p>
-              {!productId ? <p className="mt-1 text-sm text-slate-600">Select a product.</p>
-                : currentStock?.error ? <div role="alert"><p className="mt-1 text-sm text-red-700">{currentStock.error}</p><button type="button" className={`${inventoryButtonClass} mt-3`} onClick={() => setStockAttempt((current) => current + 1)}>Try again</button></div>
-                : available === undefined ? <p className="mt-1 text-sm text-slate-600">Loading current stock...</p>
-                : <p className="mt-1 text-lg font-semibold tabular-nums">{available.toLocaleString()} <span className="text-sm font-normal text-slate-600">units available</span>{available === 0 ? <span className="mt-1 block text-sm text-red-700">Out of stock</span> : null}</p>}
+              <p className="text-sm font-semibold">{i18n.modules.currentStock}</p>
+              {!productId ? <p className="mt-1 text-sm text-slate-600">{i18n.modules.selectProductError}</p>
+                : currentStock?.failure ? <div role="alert"><p className="mt-1 text-sm text-red-700">{describeInventoryError(currentStock.failure.cause, locale).message}</p><button type="button" className={`${inventoryButtonClass} mt-3`} onClick={() => setStockAttempt((current) => current + 1)}>{i18n.modules.retryAgain}</button></div>
+                : available === undefined ? <p className="mt-1 text-sm text-slate-600">{i18n.modules.loadingStock}</p>
+                : <p className="mt-1 text-lg font-semibold tabular-nums">{format.number(available)} <span className="text-sm font-normal text-slate-600">{i18n.inventory.unitsAvailable(available)}</span>{available === 0 ? <span className="mt-1 block text-sm text-red-700">{i18n.modules.outOfStock}</span> : null}</p>}
             </div>
           ) : null}
           <div>
-            <label htmlFor="quantity" className="mb-2 block text-sm font-semibold">Quantity</label>
+            <label htmlFor="quantity" className="mb-2 block text-sm font-semibold">{i18n.modules.quantity}</label>
             <input id="quantity" type="number" inputMode="numeric" min={1} max={MAX_QUANTITY} step={1} required value={quantity} disabled={isSubmitting || !products?.length || (outbound && available === undefined)} onChange={(event) => {
               flow.fieldEdited("quantity");
               setQuantity(event.target.value);
@@ -188,7 +196,7 @@ export function InventoryOrderForm({ direction }: { direction: OrderDirection })
             {quantityMessage ? <p id="quantity-error" role="alert" className="mt-2 text-sm text-red-700">{quantityMessage}</p> : null}
           </div>
           <button type="submit" disabled={isSubmitting || !products?.length || exceedsStock || (outbound && (available === undefined || available === 0))} className={`${inventoryButtonClass} justify-self-start border-transparent bg-[color:var(--brand-primary)] text-[color:var(--on-brand)] hover:bg-blue-700`}>
-            {isSubmitting ? "Registering..." : `Register ${direction} order`}
+            {isSubmitting ? i18n.modules.registering : i18n.inventory.registerOrder[direction]}
           </button>
         </form>
       </div>

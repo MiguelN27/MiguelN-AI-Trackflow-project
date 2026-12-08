@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { StateMessage } from "@/components/common/StateMessage";
 import { useFlowTelemetry } from "@/hooks/useFlowTelemetry";
 import { GENERAL_ERROR_COPY, describeError } from "@/lib/friendly-error";
@@ -52,6 +54,7 @@ function describeCreateError(error: unknown): string {
 }
 
 export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormProps) {
+  const { locale, t: i18n } = useI18n();
   const [values, setValues] = useState<SupplierFormValues>(emptySupplierFormValues());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,17 +116,17 @@ export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormPr
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit} noValidate>
       <label className="block text-sm text-slate-600 sm:col-span-2">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Name</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.name}</span>
         <input
           value={values.name}
           onChange={(event) => updateValues({ name: event.target.value })}
-          placeholder="Supplier legal or trading name"
+          placeholder={i18n.modules.supplierName}
           className={fieldClassName}
         />
       </label>
 
       <label className="block text-sm text-slate-600">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Country</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.country}</span>
         <select
           value={values.country}
           onChange={(event) => {
@@ -136,20 +139,20 @@ export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormPr
         >
           {SUPPLIER_COUNTRIES.map((country) => (
             <option key={country} value={country}>
-              {country}
+              {i18n.suppliers.countries[country]}
             </option>
           ))}
         </select>
       </label>
 
       <label className="block text-sm text-slate-600">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Currency</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.currency}</span>
         <input value={derivedCurrency} readOnly aria-readonly="true" className={`${fieldClassName} bg-slate-50 text-slate-500`} />
-        <span className="mt-1 block text-xs text-slate-500">Derived from the country and enforced by the API.</span>
+        <span className="mt-1 block text-xs text-slate-500">{i18n.modules.derivedCountry}</span>
       </label>
 
       <label className="block text-sm text-slate-600">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Rate per shipment</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.shipmentRate}</span>
         <input
           type="number"
           inputMode="decimal"
@@ -163,7 +166,7 @@ export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormPr
       </label>
 
       <label className="block text-sm text-slate-600">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Status</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.status}</span>
         <select
           value={values.status}
           onChange={(event) => {
@@ -176,14 +179,14 @@ export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormPr
         >
           {SUPPLIER_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {formatStatusLabel(status)}
+              {formatStatusLabel(status, locale)}
             </option>
           ))}
         </select>
       </label>
 
       <fieldset className="sm:col-span-2">
-        <legend className="mb-2 text-sm font-medium text-[color:var(--foreground)]">Categories</legend>
+        <legend className="mb-2 text-sm font-medium text-[color:var(--foreground)]">{i18n.modules.categories}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {SUPPLIER_CATEGORIES.map((category) => (
             <label key={category} className="flex items-center gap-2 text-sm text-slate-600">
@@ -193,40 +196,40 @@ export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormPr
                 onChange={() => toggleCategory(category)}
                 className="h-4 w-4 rounded border-[color:var(--border-soft)] accent-[color:var(--brand-primary)]"
               />
-              {formatCategoryLabel(category)}
+              {formatCategoryLabel(category, locale)}
             </label>
           ))}
         </div>
       </fieldset>
 
       <label className="block text-sm text-slate-600">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Service zone</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.serviceZone}</span>
         <input
           value={values.serviceZone}
           onChange={(event) => updateValues({ serviceZone: event.target.value })}
-          placeholder="Optional, e.g. West Coast"
+          placeholder={i18n.suppliers.regionHint}
           className={fieldClassName}
         />
       </label>
 
       <label className="block text-sm text-slate-600">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Contact email</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.contactEmail}</span>
         <input
           type="email"
           value={values.contactEmail}
           onChange={(event) => updateValues({ contactEmail: event.target.value })}
-          placeholder="Optional, e.g. business@supplier.com"
+          placeholder={i18n.suppliers.emailHint}
           className={fieldClassName}
         />
       </label>
 
       <label className="block text-sm text-slate-600 sm:col-span-2">
-        <span className="mb-1 block font-medium text-[color:var(--foreground)]">Notes</span>
+        <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.notes}</span>
         <textarea
           value={values.notes}
           onChange={(event) => updateValues({ notes: event.target.value })}
           rows={3}
-          placeholder="Optional context for the operations team"
+          placeholder={i18n.suppliers.notesHint}
           className={fieldClassName}
         />
       </label>
@@ -249,14 +252,14 @@ export function SupplierCreateForm({ onCreated, onCancel }: SupplierCreateFormPr
           onClick={onCancel}
           className="rounded-xl border border-[color:var(--border-soft)] px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-[color:var(--brand-primary)]/5"
         >
-          Close
+          {i18n.modules.close}
         </button>
         <button
           type="submit"
           disabled={isSubmitting}
           className="rounded-xl bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting ? "Creating..." : "Create supplier"}
+          {isSubmitting ? i18n.modules.creating : i18n.modules.createSupplier}
         </button>
       </div>
     </form>

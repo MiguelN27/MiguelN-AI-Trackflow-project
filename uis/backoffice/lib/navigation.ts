@@ -1,4 +1,5 @@
 import { canOpen, CUSTOMER_HOME, isStaff } from "@/lib/access";
+import { en, type Messages } from "@/lib/i18n/messages";
 import type { UserRole } from "@/types/auth";
 
 /**
@@ -8,7 +9,7 @@ import type { UserRole } from "@/types/auth";
  * cannot be on one and missing from the other. Who sees a link is not decided here: the
  * single rule is `lib/access.ts` (`canOpen`), the same one `StaffGate` enforces. Staff
  * (admin, manager) see the sections; the "Admin" section needs the admin role; a customer
- * account sees only the support assistant and its account; nobody sees anything before
+ * account sees only Tracky (the support assistant) and its account; nobody sees anything before
  * signing in.
  *
  * `tests/frontend/backoffice/navigation.test.ts` fails when a page under
@@ -32,133 +33,48 @@ export type NavSection = {
 
 export const DASHBOARD_PATH = "/";
 
-export const NAV_SECTIONS: readonly NavSection[] = [
-  {
-    id: "operations",
-    label: "Operations",
-    description: "Stock, orders, suppliers and alerts for the Monterrey and Zaragoza warehouses.",
-    links: [
-      {
-        href: "/backoffice/inventory/products",
-        label: "Products",
-        description: "Stock per SKU and warehouse, and new products.",
-      },
-      {
-        href: "/backoffice/inventory/orders",
-        label: "Orders",
-        description: "Every inbound and outbound stock movement.",
-      },
-      {
-        href: "/backoffice/inventory/orders/inbound",
-        label: "Inbound order",
-        description: "Receive stock into a warehouse.",
-      },
-      {
-        href: "/backoffice/inventory/orders/outbound",
-        label: "Outbound order",
-        description: "Ship stock out of a warehouse.",
-      },
-      {
-        href: "/suppliers",
-        label: "Suppliers",
-        description: "Carriers and providers, their rates and status.",
-      },
-      {
-        href: "/operations",
-        label: "Alerts",
-        description: "Expected activity that did not happen in time.",
-      },
+type NavigationCopy = Messages["navigation"];
+type NavPath = keyof NavigationCopy["links"];
+type NavSectionId = keyof NavigationCopy["sections"];
+
+const sectionRoutes: readonly (readonly [NavSectionId, readonly NavPath[]])[] = [
+  [
+    "operations",
+    [
+      "/backoffice/inventory/products",
+      "/backoffice/inventory/orders",
+      "/backoffice/inventory/orders/inbound",
+      "/backoffice/inventory/orders/outbound",
+      "/suppliers",
+      "/operations",
     ],
-  },
-  {
-    id: "incidents",
-    label: "Incidents & support",
-    description: "Incidents from every branch, helpdesk exports and the first-line assistant.",
-    links: [
-      {
-        href: "/incidents",
-        label: "Incidents",
-        description: "Every incident, its status and the summary panel.",
-      },
-      {
-        href: "/incidents/new",
-        label: "Report incident",
-        description: "Register an incident from any branch.",
-      },
-      {
-        href: "/incidents/analysis",
-        label: "Analyze helpdesk CSV",
-        description: "Validate a helpdesk export and download its metrics.",
-      },
-      {
-        href: "/knowledge",
-        label: "Support assistant",
-        description: "Chat with the first-line CX agent: policies, tickets and stock.",
-      },
-    ],
-  },
-  {
-    id: "commercial",
-    label: "Commercial",
-    description: "Client proposals and the revenue outlook.",
-    links: [
-      {
-        href: "/rfp",
-        label: "RFP intake",
-        description: "Client RFPs: department briefs, drafts and approvals.",
-      },
-      {
-        href: "/forecast",
-        label: "Sales forecast",
-        description: "Monthly revenue forecast and how well the model fits.",
-      },
-    ],
-  },
-  {
-    id: "insights",
-    label: "Insights",
-    description: "Leadership KPIs, platform telemetry and how the AI agent behaves.",
-    links: [
-      {
-        href: "/reporting",
-        label: "Weekly report",
-        description: "Warehouse and client KPIs for one week; run the pipeline.",
-      },
-      {
-        href: "/telemetry-report",
-        label: "Telemetry report",
-        description: "Backoffice usage and performance over a period.",
-      },
-      {
-        href: "/agent-insights",
-        label: "Agent insights",
-        description: "Guardrail triggers, saved memories and run traces.",
-      },
-    ],
-  },
-  {
-    id: "admin",
-    label: "Admin",
-    description: "Accounts and who may do what.",
-    links: [
-      {
-        href: "/admin/users",
-        label: "Users & roles",
-        description: "Every account, its role and whether it is active.",
-      },
-    ],
-  },
+  ],
+  ["incidents", ["/incidents", "/incidents/new", "/incidents/analysis", "/knowledge"]],
+  ["commercial", ["/rfp", "/forecast"]],
+  ["insights", ["/reporting", "/telemetry-report", "/agent-insights"]],
+  ["admin", ["/admin/users"]],
 ];
 
+function localizedLink(href: NavPath, copy: NavigationCopy): NavLink {
+  const [label, description] = copy.links[href];
+  return { href, label, description };
+}
+
+function navSections(copy: NavigationCopy): NavSection[] {
+  return sectionRoutes.map(([id, routes]) => {
+    const [label, description] = copy.sections[id];
+    return { id, label, description, links: routes.map((href) => localizedLink(href, copy)) };
+  });
+}
+
+export const NAV_SECTIONS: readonly NavSection[] = navSections(en.navigation);
+
 /** The account menu, on the right of the header. Every signed-in account has it. */
-export const ACCOUNT_LINKS: readonly NavLink[] = [
-  { href: "/account/profile", label: "Profile", description: "Your name and contact details." },
-  {
-    href: "/account/change-password",
-    label: "Change password",
-    description: "Set a new password for this account.",
-  },
-];
+export function accountLinks(copy: NavigationCopy = en.navigation): readonly NavLink[] {
+  return [localizedLink("/account/profile", copy), localizedLink("/account/change-password", copy)];
+}
+
+export const ACCOUNT_LINKS = accountLinks();
 
 export const DEFAULT_WEBSITE_URL = "http://localhost:3000";
 
@@ -195,11 +111,11 @@ export const DETAIL_ROUTES: readonly { route: string; reachedFrom: string }[] = 
 ];
 
 /** The sections a role may see, each holding only the links that role may open. */
-export function sectionsFor(role: UserRole | null | undefined): NavSection[] {
+export function sectionsFor(role: UserRole | null | undefined, copy: NavigationCopy = en.navigation): NavSection[] {
   if (role == null) {
     return [];
   }
-  return NAV_SECTIONS.map((section) => ({
+  return navSections(copy).map((section) => ({
     ...section,
     links: section.links.filter((link) => canOpen(role, link.href)),
   })).filter((section) => section.links.length > 0);

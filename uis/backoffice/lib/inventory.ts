@@ -7,6 +7,10 @@ import {
   parseResponseJson,
   requestAuthenticatedApi,
 } from "@/lib/api-client";
+import type { Locale } from "@/lib/i18n/config";
+import { formatNumber } from "@/lib/i18n/format";
+import { messages } from "@/lib/i18n/messages";
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
 import type {
   InboundOrder, InventoryOrder, OrderCreate, OutboundOrder,
   Product, ProductAvailability, ProductCreate, ProductSummary, Warehouse,
@@ -113,27 +117,28 @@ export function getOrders(filters: { warehouse?: Warehouse; product_id?: string 
     (value): value is InventoryOrder[] => Array.isArray(value) && value.every(isOrder));
 }
 
-export function stockLevel(stock: number): "Out of stock" | "Low stock" | "Healthy stock" {
+export function stockLevel(stock: number): "out" | "low" | "healthy" {
   // Display-only thresholds: zero is empty, 1-9 units are low, and 10+ are healthy.
-  return stock === 0 ? "Out of stock" : stock < 10 ? "Low stock" : "Healthy stock";
+  return stock === 0 ? "out" : stock < 10 ? "low" : "healthy";
 }
 
-export function quantityError(value: string): string | null {
+export function quantityError(value: string, locale: Locale = "en"): string | null {
   const quantity = Number(value);
   return !value.trim() || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY
-    ? `Enter a whole number from 1 to ${MAX_QUANTITY.toLocaleString("en-US")}.` : null;
+    ? messages[locale].inventory.quantityRange(formatNumber(locale, MAX_QUANTITY)) : null;
 }
 
-export function describeInventoryError(error: unknown): { message: string; fieldErrors: Record<string, string> } {
-  const fallback = "The inventory service is having trouble. Please try again, and contact TrackFlow Tech if it continues.";
+export function describeInventoryError(error: unknown, locale: Locale = "en"): { message: string; fieldErrors: Record<string, string> } {
+  const copy = messages[locale].inventory;
+  const fallback = copy.serviceError;
   if (error instanceof UnauthorizedError) {
-    return { message: "Your session has expired. Please sign in again.", fieldErrors: {} };
+    return { message: copy.expired, fieldErrors: {} };
   }
   if (error instanceof NetworkError) {
-    return { message: "Could not reach the inventory service. Check your connection and try again.", fieldErrors: {} };
+    return { message: copy.networkError, fieldErrors: {} };
   }
   if (error instanceof InventoryResponseError) {
-    return { message: error.message, fieldErrors: {} };
+    return { message: copy.unreadable, fieldErrors: {} };
   }
   if (!(error instanceof ApiError)) return { message: fallback, fieldErrors: {} };
 
@@ -143,7 +148,8 @@ export function describeInventoryError(error: unknown): { message: string; field
     problems = [{ field: "", message: error.payload.detail.trim() }];
   }
   problems = problems.filter(({ message }) => message.length <= 300
-    && !/traceback|\bat [\w$.]+ \(|^\w*(Error|Exception):|\.(py|tsx?|js):\d+|<\/?[a-z]+[\s>]/i.test(message));
+    && !/traceback|\bat [\w$.]+ \(|^\w*(Error|Exception):|\.(py|tsx?|js):\d+|<\/?[a-z]+[\s>]/i.test(message))
+    .map(({ field, message }) => ({ field, message: localizeApiMessage(message, locale) }));
   const fieldErrors: Record<string, string> = {};
   for (const problem of problems) {
     if (problem.field && !Object.hasOwn(fieldErrors, problem.field)) fieldErrors[problem.field] = problem.message;

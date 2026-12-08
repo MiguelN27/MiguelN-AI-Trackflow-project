@@ -21,6 +21,8 @@ import {
   extractApiProblems,
   type ApiFieldError,
 } from "@/lib/api-client";
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+import type { Locale } from "@/lib/i18n/config";
 
 export type FriendlyError = {
   /** Safe to render as-is. Never empty. */
@@ -129,18 +131,19 @@ function readProblems(payload: unknown): ApiFieldError[] {
  * the top of the form would only be noise. `copy` supplies the wording for the
  * failures the API cannot describe: unreachable, broken, or gone.
  */
-export function describeError(error: unknown, fallback: string, copy: ErrorCopy): FriendlyError {
+export function describeError(error: unknown, fallback: string, copy: ErrorCopy, locale: Locale = "en"): FriendlyError {
+  const localize = (message: string) => localizeApiMessage(message, locale);
   if (error instanceof UnauthorizedError) {
-    return { message: SESSION_MESSAGE, fieldErrors: {} };
+    return { message: localize(SESSION_MESSAGE), fieldErrors: {} };
   }
 
   if (error instanceof NetworkError) {
-    return { message: copy.offline, fieldErrors: {} };
+    return { message: localize(copy.offline), fieldErrors: {} };
   }
 
   if (error instanceof UnreadableResponseError) {
     console.error(error);
-    return { message: copy.server, fieldErrors: {} };
+    return { message: localize(copy.server), fieldErrors: {} };
   }
 
   if (!(error instanceof ApiError)) {
@@ -148,11 +151,11 @@ export function describeError(error: unknown, fallback: string, copy: ErrorCopy)
     // client. Nothing in it is written for a reader, but whoever investigates
     // needs the original, so it goes to the console instead of the screen.
     console.error(error);
-    return { message: UNEXPECTED_MESSAGE, fieldErrors: {} };
+    return { message: localize(UNEXPECTED_MESSAGE), fieldErrors: {} };
   }
 
   if (error.status >= 500) {
-    return { message: copy.server, fieldErrors: {} };
+    return { message: localize(copy.server), fieldErrors: {} };
   }
 
   if (!READABLE_STATUSES.has(error.status)) {
@@ -165,7 +168,7 @@ export function describeError(error: unknown, fallback: string, copy: ErrorCopy)
     // A readable status whose body we could not read. The status is still
     // known, so the more specific message is safe to use for a 404.
     return {
-      message: error.status === 404 ? (copy.notFound ?? fallback) : fallback,
+      message: localize(error.status === 404 ? (copy.notFound ?? fallback) : fallback),
       fieldErrors: {},
     };
   }
@@ -175,7 +178,7 @@ export function describeError(error: unknown, fallback: string, copy: ErrorCopy)
     // First message per field wins: the API lists them in the order it found
     // them, and re-reporting the same input twice tells the user nothing.
     if (problem.field && !(problem.field in fieldErrors)) {
-      fieldErrors[problem.field] = problem.message;
+      fieldErrors[problem.field] = localize(problem.message);
     }
   }
 
@@ -186,7 +189,7 @@ export function describeError(error: unknown, fallback: string, copy: ErrorCopy)
   const unattached = problems.find((problem) => !problem.field);
 
   return {
-    message: unattached?.message ?? fallback,
+    message: localize(unattached?.message ?? fallback),
     fieldErrors,
   };
 }

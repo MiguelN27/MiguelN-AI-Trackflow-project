@@ -90,9 +90,10 @@ export function ParcelJourney({ children }: { children: ReactNode }) {
     };
 
     apply();
-    // A hash that pointed into the stills (e.g. /#services) now points into the film.
+    // A hash measured against the stills (e.g. /#services, or /#contact below the film) moves once the film
+    // changes the page's height: land on it again.
     const hashed = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
-    if (root.dataset.film === "on" && hashed && root.contains(hashed)) hashed.scrollIntoView();
+    if (root.dataset.film === "on" && hashed) hashed.scrollIntoView();
     // Measured again once the display face has loaded, in case it set the copy taller.
     document.fonts?.ready.then(() => {
       if (!disposed && root.dataset.film === "on" && !boardsFit(root)) stills();

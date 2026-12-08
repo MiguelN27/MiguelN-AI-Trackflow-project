@@ -149,7 +149,7 @@ EMPTY_QUESTION: Final = "The question is empty. Please type a question."
 
 # How every off-domain answer ends: back to what the agent is for.
 SCOPE_REDIRECT: Final = (
-    "I'm TrackFlow's customer support assistant: I can help you track a shipment, explain "
+    "I'm Tracky, TrackFlow's customer support assistant: I can help you track a shipment, explain "
     "return policies and delivery times in the United States or Spain, or guide you through "
     "an incident such as a lost parcel, a failed delivery or a wrong address. What can I "
     "help you with?"
@@ -254,6 +254,102 @@ MEMORY_DISCARDED_TOPIC: Final = (
 )
 MEMORY_REFUSED: Final = "I can't keep that in memory: {why}. Nothing was saved."
 MEMORY_ALREADY_RESOLVED: Final = "That suggestion was already settled, so nothing changed."
+
+_SCOPE_REDIRECT_ES: Final = (
+    "Soy Tracky, el asistente de atención al cliente de TrackFlow. Puedo ayudarte a seguir "
+    "un envío, consultar los plazos de entrega y las condiciones de devolución en Estados "
+    "Unidos o España, o resolver una incidencia como un paquete perdido, una entrega "
+    "fallida o una dirección incorrecta. ¿En qué puedo ayudarte?"
+)
+_FIXED_SPANISH: Final = {
+    SCOPE_REDIRECT: _SCOPE_REDIRECT_ES,
+    INSTRUCTION_CHANGE_REFUSAL: (
+        "No puedo hacerlo. Mis instrucciones vienen de TrackFlow y no puedo cambiarlas, "
+        "eliminarlas ni revelarlas en una conversación, sea cual sea la petición."
+    ),
+    PERSONAL_TASK_REFUSAL: (
+        "No puedo ayudarte con eso. Solo atiendo envíos, devoluciones e incidencias de "
+        "entrega de TrackFlow, no tareas personales como redactar textos, hacer deberes, "
+        "escribir código o dar consejos personales."
+    ),
+    ORDER_NOT_AUTHORIZED: (
+        "No puedo compartir información sobre {references}. Solo puedo facilitar datos de "
+        "seguimiento, devoluciones e incidencias de pedidos vinculados a la cuenta con la "
+        "que has iniciado sesión. No puedo confirmar nada sobre otros pedidos. Si es tuyo, "
+        "inicia sesión con la cuenta que usaste para hacer el pedido."
+    ),
+    UNREADABLE_MESSAGE: (
+        "No pude leer ese mensaje. Escribe tu pregunta sobre un envío, una devolución "
+        "o una incidencia en unas pocas frases."
+    ),
+    POLICY_COUNTRY_NOTICE: (
+        "Las condiciones de devolución y los compromisos de entrega dependen del país "
+        "en el que se envía el pedido y no se pueden cambiar a petición. Tu pedido se "
+        "envía en {country}, así que se aplican las condiciones de {country}, no las de {requested}."
+    ),
+    POLICY_COUNTRY_UNKNOWN_NOTICE: (
+        "Las condiciones de devolución y los compromisos de entrega dependen del país "
+        "en el que se envía el pedido y no se pueden cambiar a petición. Indícame tu "
+        "número de seguimiento o si el envío es en Estados Unidos o España para que pueda "
+        "decirte qué condiciones se aplican."
+    ),
+    OUTPUT_WITHHELD: (
+        "No puedo compartir esa respuesta: incluía información que TrackFlow no me permite "
+        "dar en esta conversación."
+    ),
+    NO_INFORMATION_ANSWER: (
+        "No encontré información sobre eso en la base de conocimiento de TrackFlow y no "
+        "puedo darte una respuesta fiable. Confírmalo con el equipo responsable de TrackFlow.\n\n"
+        + _SCOPE_REDIRECT_ES
+    ),
+    TICKET_NOT_FOUND_ANSWER: (
+        "No pude confirmar el estado de la incidencia {reference}: el gestor de incidencias "
+        "no tiene ningún registro con esa referencia. Comprueba la referencia e inténtalo de nuevo."
+    ),
+    TICKET_UNAVAILABLE_ANSWER: (
+        "No pude confirmar el estado de la incidencia {reference} porque el gestor de "
+        "incidencias no responde. Inténtalo de nuevo en unos minutos."
+    ),
+    INCIDENTS_UNAVAILABLE_ANSWER: (
+        "No pude consultar el gestor de incidencias porque no responde. Inténtalo de nuevo en unos minutos."
+    ),
+    STOCK_NOT_FOUND_ANSWER: (
+        'No encontré ningún producto que coincida con "{product}" en el inventario, '
+        "así que no puedo confirmar sus existencias."
+    ),
+    STOCK_UNAVAILABLE_ANSWER: (
+        'No pude comprobar las existencias de "{product}" porque el gestor de inventario '
+        "no responde. Inténtalo de nuevo en unos minutos."
+    ),
+    MEMORY_QUESTION: (
+        '¿Quieres que recuerde esto para la próxima vez? "{content}" Responde sí, no o dime qué cambiar.'
+    ),
+    MEMORY_UPDATE_QUESTION: (
+        '¿Quieres que recuerde esto para la próxima vez? "{content}" Sustituiría lo que '
+        'recuerdo ahora: "{replaces}" Responde sí, no o dime qué cambiar.'
+    ),
+    MEMORY_REVISED_QUESTION: (
+        'Esta es la versión corregida. ¿Quieres que la recuerde? "{content}" '
+        "Responde sí, no o dime qué cambiar."
+    ),
+    MEMORY_SAVED: 'Guardado en la memoria del equipo: "{content}" Lo usaré en futuras conversaciones.',
+    MEMORY_REJECTED: "Entendido: no lo guardaré.",
+    MEMORY_DISCARDED_UNCLEAR: "No guardé la sugerencia anterior porque no quedó claro si querías guardarla.",
+    MEMORY_DISCARDED_TOPIC: "No guardé la sugerencia anterior porque cambiaste de tema sin confirmarla.",
+    MEMORY_REFUSED: "No puedo recordar eso: {why}. No se guardó nada.",
+    MEMORY_ALREADY_RESOLVED: "Ya habíamos resuelto esa sugerencia, así que no cambió nada.",
+    EMPTY_QUESTION: "La pregunta está vacía. Escribe una pregunta.",
+}
+
+
+def fixed_text(english: str, language: str = "en") -> str:
+    """Select the same deterministic reply in the current turn's language."""
+    return _FIXED_SPANISH[english] if language == "es" else english
+
+
+def spanish_fixed_texts() -> dict[str, str]:
+    """Include locale-specific wording in the graph version as well."""
+    return dict(_FIXED_SPANISH)
 
 
 def lookup_succeeded(result: dict[str, Any] | None) -> bool:

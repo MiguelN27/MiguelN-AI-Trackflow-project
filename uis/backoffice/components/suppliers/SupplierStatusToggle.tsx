@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { GENERAL_ERROR_COPY, describeError } from "@/lib/friendly-error";
 import { formatStatusLabel } from "@/lib/supplier";
 import { updateSupplierStatus } from "@/services/suppliers-service";
@@ -17,6 +19,7 @@ function nextStatus(status: SupplierStatus): SupplierStatus {
 }
 
 export function SupplierStatusToggle({ supplier, onUpdated }: SupplierStatusToggleProps) {
+  const { t: i18n } = useI18n();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +52,7 @@ export function SupplierStatusToggle({ supplier, onUpdated }: SupplierStatusTogg
             : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
         }`}
       >
-        {isSaving ? "Saving..." : `Set ${formatStatusLabel(targetStatus)}`}
+        {isSaving ? i18n.modules.saving : `Set ${formatStatusLabel(targetStatus)}`}
       </button>
 
       {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}

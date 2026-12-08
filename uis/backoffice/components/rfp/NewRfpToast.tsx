@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useRfpLive } from "@/components/rfp/RfpLiveContext";
 import { RFP_PATH } from "@/lib/rfp";
@@ -27,6 +29,7 @@ function BellIcon() {
  * The polite live region is always mounted, so screen readers announce each new notification.
  */
 export function NewRfpToast() {
+  const { t: i18n } = useI18n();
   const { live, markSeen, markAllSeen } = useRfpLive();
   const arrivals = unseenArrivals(live);
   const copy = toastCopy(arrivals, RFP_PATH);
@@ -37,7 +40,7 @@ export function NewRfpToast() {
       <div role="status" aria-live="polite" aria-atomic="true" className="w-full max-w-sm">
         {copy ? (
           <section
-            aria-label="New RFP notification"
+            aria-label={i18n.modules.newRfp}
             className="pointer-events-auto flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--border-soft)] border-l-4 border-l-[color:var(--brand-accent)] bg-[color:var(--surface)] p-4 shadow-[0_12px_32px_-12px_rgba(11,34,71,0.35)] motion-safe:animate-[rfp-toast-in_220ms_ease-out]"
           >
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[color:var(--brand-accent)] text-[color:var(--on-accent)]">
@@ -59,7 +62,7 @@ export function NewRfpToast() {
                   onClick={markAllSeen}
                   className="inline-flex min-h-9 items-center rounded-xl px-3 py-1.5 text-sm font-semibold text-slate-600 transition hover:text-[color:var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  Dismiss
+                  {i18n.modules.dismiss}
                 </button>
               </div>
             </div>

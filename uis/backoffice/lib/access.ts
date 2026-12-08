@@ -10,7 +10,7 @@ import type { UserRole } from "@/types/auth";
  */
 export const STAFF_ROLES: readonly UserRole[] = ["admin", "manager"];
 
-/** The pages a customer account may open: its own account and the support assistant. */
+/** The pages a customer account may open: its own account and Tracky, the support assistant. */
 export const CUSTOMER_PATHS: readonly string[] = ["/account", "/knowledge"];
 
 /** Where the staff-only screen sends a customer instead. */

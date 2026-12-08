@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
@@ -37,6 +39,7 @@ function DetailField({ label, children }: { label: string; children: ReactNode }
  * the confirmation after filing one.
  */
 export default function IncidentDetailPage({ incidentId }: IncidentDetailPageProps) {
+  const { locale, t: i18n } = useI18n();
   const [incident, setIncident] = useState<Incident | null>(null);
   const [status, setStatus] = useState<AsyncStatus>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -86,11 +89,11 @@ export default function IncidentDetailPage({ incidentId }: IncidentDetailPagePro
         href="/incidents"
         className="text-sm font-semibold text-[color:var(--brand-primary)] underline-offset-4 transition hover:underline"
       >
-        &larr; Back to incidents
+        {i18n.incidents.back}
       </Link>
 
       <div className="mt-5 space-y-6">
-        {status === "loading" ? <StateMessage tone="info">Loading incident...</StateMessage> : null}
+        {status === "loading" ? <StateMessage tone="info">{i18n.modules.loadingIncident}</StateMessage> : null}
 
         {status === "error" && error ? (
           <StateMessage tone="error">
@@ -101,10 +104,10 @@ export default function IncidentDetailPage({ incidentId }: IncidentDetailPagePro
                 onClick={retry}
                 className="inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
               >
-                Try again
+                {i18n.modules.retryAgain}
               </button>
               <Link href="/incidents" className="text-sm font-semibold text-red-700 underline-offset-4 hover:underline">
-                Back to incidents
+                {i18n.modules.backIncidents}
               </Link>
             </div>
           </StateMessage>
@@ -114,7 +117,7 @@ export default function IncidentDetailPage({ incidentId }: IncidentDetailPagePro
           <>
             <section className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 shadow-[0_16px_38px_-28px_rgba(37,99,235,0.35)] md:p-8">
               <p className="font-mono text-xs uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
-                {incident.reference ? `Incident ${incident.reference}` : "Incident"}
+                {incident.reference ? `Incident ${incident.reference}` : i18n.modules.incident}
               </p>
               <h1 className="mt-2 text-2xl font-semibold leading-tight text-[color:var(--foreground)] md:text-3xl">
                 {incident.title}
@@ -127,7 +130,7 @@ export default function IncidentDetailPage({ incidentId }: IncidentDetailPagePro
 
               <div className="mt-6 flex flex-col gap-2 border-t border-[color:var(--border-soft)] pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-slate-600">
-                  Status: <strong className="text-[color:var(--foreground)]">{formatStatusLabel(incident.status)}</strong>
+                  {i18n.modules.statusLabel} <strong className="text-[color:var(--foreground)]">{formatStatusLabel(incident.status, locale)}</strong>
                   {isFinalStatus(incident.status) ? " (final)" : null}
                 </p>
                 <IncidentStatusControl
@@ -140,18 +143,18 @@ export default function IncidentDetailPage({ incidentId }: IncidentDetailPagePro
             </section>
 
             <section className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 md:p-8">
-              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">Details</h2>
+              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{i18n.modules.details}</h2>
               <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-                <DetailField label="Category">{formatCategoryLabel(incident.category)}</DetailField>
-                <DetailField label="Branch">{formatBranchLabel(incident.branch)}</DetailField>
-                <DetailField label="Origin">
-                  {formatOriginLabel(incident.origin)}
-                  <span className="mt-0.5 block text-xs text-slate-500">{describeOrigin(incident.origin)}</span>
+                <DetailField label={i18n.modules.category}>{formatCategoryLabel(incident.category, locale)}</DetailField>
+                <DetailField label={i18n.modules.branch}>{formatBranchLabel(incident.branch, locale)}</DetailField>
+                <DetailField label={i18n.modules.origin}>
+                  {formatOriginLabel(incident.origin, locale)}
+                  <span className="mt-0.5 block text-xs text-slate-500">{describeOrigin(incident.origin, locale)}</span>
                 </DetailField>
-                <DetailField label="Helpdesk reference">{incident.reference ?? "None (created in the backoffice)"}</DetailField>
-                <DetailField label="Reported">{formatTimestamp(incident.created_at)}</DetailField>
-                <DetailField label="Last updated">{formatTimestamp(incident.updated_at)}</DetailField>
-                <DetailField label="Internal id">
+                <DetailField label={i18n.modules.helpdeskReference}>{incident.reference ?? "None (created in the backoffice)"}</DetailField>
+                <DetailField label={i18n.modules.reported}>{formatTimestamp(incident.created_at, locale)}</DetailField>
+                <DetailField label={i18n.modules.lastUpdated}>{formatTimestamp(incident.updated_at, locale)}</DetailField>
+                <DetailField label={i18n.modules.internalId}>
                   <span className="font-mono text-xs break-all">{incident.id}</span>
                 </DetailField>
               </dl>

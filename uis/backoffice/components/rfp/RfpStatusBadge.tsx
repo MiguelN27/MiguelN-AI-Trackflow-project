@@ -1,4 +1,7 @@
-import { STATUS_LABELS, isWorking, type RfpStatus } from "@/lib/rfp";
+"use client";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+import { isWorking, type RfpStatus } from "@/lib/rfp";
 
 const WORKING = "border-blue-200 bg-blue-50 text-blue-800";
 
@@ -21,6 +24,7 @@ const LATER_PARTS = "border-blue-200 bg-blue-50 text-blue-800";
 
 /** The ticket status as a labelled badge. The text carries the meaning; colour only repeats it. */
 export function RfpStatusBadge({ status }: { status: RfpStatus }) {
+  const { t } = useI18n();
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
@@ -33,7 +37,7 @@ export function RfpStatusBadge({ status }: { status: RfpStatus }) {
           className="h-3 w-3 animate-spin rounded-full border-2 border-blue-300 border-t-blue-700 motion-reduce:animate-none"
         />
       ) : null}
-      {STATUS_LABELS[status]}
+      {t.rfp.statuses[status]}
     </span>
   );
 }
