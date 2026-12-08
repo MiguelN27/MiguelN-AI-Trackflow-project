@@ -7,8 +7,10 @@ import {
   DASHBOARD_PATH,
   DETAIL_ROUTES,
   homeFor,
+  DEFAULT_WEBSITE_URL,
   NAV_SECTIONS,
   sectionsFor,
+  websiteUrl,
 } from "@/lib/navigation";
 
 // requested1.png: every backoffice module has a visible entry point, and each feature is
@@ -114,5 +116,23 @@ describe("activeHref", () => {
   it("matches the dashboard exactly", () => {
     expect(activeHref("/", hrefs)).toBe("/");
     expect(activeHref("/nowhere", hrefs)).toBeNull();
+  });
+});
+
+describe("websiteUrl (the account menu's way back to the public website)", () => {
+  it("leads to the local website when nothing is configured", () => {
+    expect(DEFAULT_WEBSITE_URL).toBe("http://localhost:3000");
+    expect(websiteUrl(undefined)).toBe(DEFAULT_WEBSITE_URL);
+    expect(websiteUrl("")).toBe(DEFAULT_WEBSITE_URL);
+    expect(websiteUrl("   ")).toBe(DEFAULT_WEBSITE_URL);
+  });
+
+  it("uses the configured URL, trimmed and without trailing slashes", () => {
+    expect(websiteUrl(" https://www.trackflow.example/ ")).toBe("https://www.trackflow.example");
+    expect(websiteUrl("https://www.trackflow.example//")).toBe("https://www.trackflow.example");
+  });
+
+  it("stays out of the backoffice's own destinations", () => {
+    expect(allHrefs()).not.toContain(DEFAULT_WEBSITE_URL);
   });
 });

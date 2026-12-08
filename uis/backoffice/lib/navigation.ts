@@ -160,6 +160,25 @@ export const ACCOUNT_LINKS: readonly NavLink[] = [
   },
 ];
 
+export const DEFAULT_WEBSITE_URL = "http://localhost:3000";
+
+/**
+ * The public website's base URL, without a trailing slash; local development's when unset.
+ *
+ * The website (uis/website) is a separate app on its own origin, so the account menu links
+ * to it with a plain anchor. It is not a backoffice route, hence not in `allHrefs`. The
+ * website links back the same way (`NEXT_PUBLIC_BACKOFFICE_URL`).
+ */
+export function websiteUrl(configured: string | undefined): string {
+  return (configured?.trim() || DEFAULT_WEBSITE_URL).replace(/\/+$/, "");
+}
+
+/**
+ * Where the account menu's "Main website" item leads. The literal `process.env` reference
+ * is what Next.js inlines at build time, so the value is fixed when the app is built.
+ */
+export const WEBSITE_URL = websiteUrl(process.env.NEXT_PUBLIC_WEBSITE_URL);
+
 /**
  * Protected pages reached from inside another page rather than from the menu, each with
  * the page that links to it. The navigation test reads this list.
