@@ -5,7 +5,10 @@
  */
 
 import { ApiError, parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
-import { describeError, type ErrorCopy } from "@/lib/friendly-error";
+import { describeError } from "@/lib/friendly-error";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDate, formatNumber } from "@/lib/i18n/format";
+import { en, messages } from "@/lib/i18n/messages";
 
 export const SALES_FORECAST_API = "/forecasting/sales";
 
@@ -100,46 +103,40 @@ export async function getSalesForecast(): Promise<SalesForecast> {
   const response = await requestAuthenticatedApi(SALES_FORECAST_API, { cache: "no-store" });
   const value = await parseResponseJson(response);
   if (!isSalesForecast(value)) {
-    throw new ForecastResponseError(
-      "The forecast service returned results this page cannot read. Please try again, and contact TrackFlow Tech if it keeps happening.",
-    );
+    throw new ForecastResponseError(en.forecast.unreadable);
   }
   return value;
 }
 
-const FORECAST_ERROR_COPY: ErrorCopy = {
-  offline: "Could not reach the forecast service. Check your connection and try again.",
-  server:
-    "The forecast service is having trouble right now. Please try again in a moment, and contact TrackFlow Tech if it keeps happening.",
-};
-
-export function describeForecastError(error: unknown): string {
-  if (error instanceof ForecastResponseError) return error.message;
+export function describeForecastError(error: unknown, locale: Locale = "en"): string {
+  const copy = messages[locale].forecast;
+  if (error instanceof ForecastResponseError) return copy.unreadable;
   if (error instanceof ApiError && error.status === 503) {
-    return "The forecast results are not available yet. TrackFlow Tech can produce them with scripts/train_sales_forecast.py.";
+    return copy.unavailable;
   }
-  return describeError(error, FORECAST_ERROR_COPY.server, FORECAST_ERROR_COPY).message;
+  return describeError(error, copy.server, copy, locale).message;
 }
 
-const EUR = new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const EUR_MILLIONS = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
-
-export function formatEur(value: number): string {
-  return EUR.format(value);
+export function formatEur(value: number, locale: Locale = "en"): string {
+  return formatNumber(locale, value, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }, "en-GB");
 }
 
 /** "€1.19M": the chart axis and dense tables. */
-export function formatEurMillions(value: number): string {
-  return `€${EUR_MILLIONS.format(value / 1_000_000)}M`;
+export function formatEurMillions(value: number, locale: Locale = "en"): string {
+  const amount = formatNumber(locale, value / 1_000_000, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, "en-GB");
+  return locale === "es" ? `${amount} M€` : `€${amount}M`;
 }
 
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-
 /** "2024-01" -> "Jan 2024". */
-export function formatMonth(month: string): string {
+export function formatMonth(month: string, locale: Locale = "en"): string {
   const [year, number] = month.split("-").map(Number);
   if (!year || !number) return month;
-  return MONTH.format(new Date(Date.UTC(year, number - 1, 1)));
+  return formatDate(
+    locale,
+    Date.UTC(year, number - 1, 1),
+    { month: "short", year: "numeric", timeZone: "UTC" },
+    "en-GB",
+  );
 }
 
 /** "lag_12_ratio" -> "Lag 12 ratio": the model's feature names, readable. */

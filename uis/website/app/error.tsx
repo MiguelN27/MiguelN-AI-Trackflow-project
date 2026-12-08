@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useEffect } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
@@ -15,6 +17,8 @@ type ErrorPageProps = {
  * and always offers a way forward: retry, or back to a page that works.
  */
 export default function ErrorPage({ error, unstable_retry }: ErrorPageProps) {
+  const { t } = useI18n();
+  const { errors } = t.common;
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -22,18 +26,18 @@ export default function ErrorPage({ error, unstable_retry }: ErrorPageProps) {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col px-6 py-24">
       <StateMessage tone="error">
-        <p className="font-semibold">Something went wrong while showing this page.</p>
-        <p className="mt-1">Please try again. If it keeps happening, contact TrackFlow Tech.</p>
+        <p className="font-semibold">{errors.unexpected}</p>
+        <p className="mt-1">{errors.retryHelp}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => unstable_retry()}
             className="btn-danger"
           >
-            Try again
+            {errors.tryAgain}
           </button>
           <Link href="/" className="text-link text-sm">
-            Go to the homepage
+            {errors.goHome}
           </Link>
         </div>
       </StateMessage>

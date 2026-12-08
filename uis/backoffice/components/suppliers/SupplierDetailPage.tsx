@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { StateMessage } from "@/components/common/StateMessage";
 import { SupplierRateEditor } from "@/components/suppliers/SupplierRateEditor";
 import { SupplierStatusBadge } from "@/components/suppliers/SupplierStatusBadge";
@@ -17,6 +19,7 @@ type SupplierDetailPageProps = {
 };
 
 export default function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
+  const { locale, t: i18n } = useI18n();
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [detailStatus, setDetailStatus] = useState<AsyncStatus>("loading");
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -68,11 +71,11 @@ export default function SupplierDetailPage({ supplierId }: SupplierDetailPagePro
         href="/suppliers"
         className="text-sm font-semibold text-[color:var(--brand-primary)] underline-offset-4 transition hover:underline"
       >
-        &larr; Back to the directory
+        {i18n.suppliers.back}
       </Link>
 
       <div className="mt-5 space-y-6">
-        {detailStatus === "loading" ? <StateMessage tone="info">Loading supplier...</StateMessage> : null}
+        {detailStatus === "loading" ? <StateMessage tone="info">{i18n.modules.loadingSupplier}</StateMessage> : null}
 
         {detailStatus === "error" && detailError ? (
           <StateMessage tone="error">
@@ -83,10 +86,10 @@ export default function SupplierDetailPage({ supplierId }: SupplierDetailPagePro
                 onClick={retry}
                 className="inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
               >
-                Try again
+                {i18n.modules.retryAgain}
               </button>
               <Link href="/suppliers" className="text-sm font-semibold text-red-700 underline-offset-4 hover:underline">
-                Back to the directory
+                {i18n.modules.backDirectory}
               </Link>
             </div>
           </StateMessage>
@@ -98,13 +101,13 @@ export default function SupplierDetailPage({ supplierId }: SupplierDetailPagePro
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="font-mono text-xs uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
-                    Supplier #{supplier.id}
+                    {i18n.modules.supplierId}{supplier.id}
                   </p>
                   <h1 className="mt-2 text-3xl font-semibold leading-tight text-[color:var(--foreground)] md:text-4xl">
                     {supplier.name}
                   </h1>
                   <p className="mt-2 text-sm text-slate-600">
-                    {supplier.country}
+                    {i18n.suppliers.countries[supplier.country]}
                     {supplier.service_zone ? ` · ${supplier.service_zone}` : ""}
                   </p>
                 </div>
@@ -117,34 +120,34 @@ export default function SupplierDetailPage({ supplierId }: SupplierDetailPagePro
             </section>
 
             <section className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 shadow-[0_16px_38px_-28px_rgba(37,99,235,0.35)] md:p-8">
-              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">Commercial terms</h2>
+              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{i18n.modules.terms}</h2>
 
               <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-                <DetailField label="Rate per shipment">
+                <DetailField label={i18n.modules.shipmentRate}>
                   <p className="text-xl font-semibold text-[color:var(--foreground)]">
-                    {formatRatePerShipment(supplier)}
+                    {formatRatePerShipment(supplier, locale)}
                   </p>
                   <div className="mt-2">
                     <SupplierRateEditor key={supplier.rate_per_shipment} supplier={supplier} onUpdated={setSupplier} />
                   </div>
                 </DetailField>
 
-                <DetailField label="Currency">{supplier.currency}</DetailField>
+                <DetailField label={i18n.modules.currency}>{supplier.currency}</DetailField>
 
-                <DetailField label="Categories">
+                <DetailField label={i18n.modules.categories}>
                   <ul className="flex flex-wrap gap-2">
                     {supplier.categories.map((category) => (
                       <li
                         key={category}
                         className="rounded-full border border-[color:var(--border-soft)] bg-[color:var(--background)] px-2.5 py-1 text-xs font-medium text-slate-600"
                       >
-                        {formatCategoryLabel(category)}
+                        {formatCategoryLabel(category, locale)}
                       </li>
                     ))}
                   </ul>
                 </DetailField>
 
-                <DetailField label="Contact email">
+                <DetailField label={i18n.modules.contactEmail}>
                   {supplier.contact_email ? (
                     <a
                       href={`mailto:${supplier.contact_email}`}
@@ -157,11 +160,11 @@ export default function SupplierDetailPage({ supplierId }: SupplierDetailPagePro
                   )}
                 </DetailField>
 
-                <DetailField label="Service zone">{supplier.service_zone ?? "-"}</DetailField>
+                <DetailField label={i18n.modules.serviceZone}>{supplier.service_zone ?? "-"}</DetailField>
 
-                <DetailField label="Last updated">{formatUpdatedAt(supplier.updated_at)}</DetailField>
+                <DetailField label={i18n.modules.lastUpdated}>{formatUpdatedAt(supplier.updated_at, locale)}</DetailField>
 
-                <DetailField label="Notes" className="sm:col-span-2">
+                <DetailField label={i18n.modules.notes} className="sm:col-span-2">
                   {supplier.notes ?? "No notes recorded for this supplier."}
                 </DetailField>
               </dl>

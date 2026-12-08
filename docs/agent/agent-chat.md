@@ -1,6 +1,6 @@
 # Support agent chat: streamed, interruptible, over WebSocket
 
-Real-Time Systems, Part 2. Ticket: `lead-instr.png`, checklist in `stages-todo.png`, names and entities in the BRIEFING [`real-time-communication-context.md`](../../real-time-communication-context.md).
+Real-Time Systems, Part 2. Ticket: `lead-instr.png`, checklist in `stages-todo.png`, names and entities in the BRIEFING [`real-time-communication-context.md`](../../contexts/real-time-communication-context.md).
 
 Valentina Cruz's Customer Experience team asked why the chat with the first-line CX agent does not feel like a conversation. A client sent a message, waited, and got the whole answer at once. If the agent was answering the wrong intent (tracking when they meant a return), the client could not redirect it until it finished.
 
@@ -87,8 +87,8 @@ Every frame is `{"event": ..., "data": {...}}` with the BRIEFING's names. It is 
 | Direction | Event | Data |
 |---|---|---|
 | client → server | `authenticate` | `{token}`: the first frame, when the URL carries no token |
-| client → server | `user_message` | `{session_id, text}` (1–1000 characters) |
-| client → server | `interrupt_requested` | `{session_id, new_input}` (`new_input` may be empty) |
+| client → server | `user_message` | `{session_id, text, language?}` (1–1000 characters) |
+| client → server | `interrupt_requested` | `{session_id, new_input, language?}` (`new_input` may be empty) |
 | server → client | `session_snapshot` | `{session_id, agent_id, user_id, client_id, status, created_at, role, messages[]}`; the first event of every connection |
 | server → client | `user_message` | `{session_id, message_id, text}`: the turn, echoed to every subscriber |
 | server → client | `token_chunk` | `{session_id, message_id, token, sequence}`; `sequence` is 1..n per message |
@@ -101,6 +101,8 @@ Every frame is `{"event": ..., "data": {...}}` with the BRIEFING's names. It is 
 - `ChatSession.status` is `active | interrupted | closed`.
 - A `user_message` that arrives while the agent answers is an implicit interrupt.
 - An `interrupt_requested` that arrives after the answer is complete is simply the next turn.
+- Optional `language` is `"en"` (default) or `"es"`; `POST /agent/query` also accepts it.
+  It selects fixed notices and refusals for that turn, not the language of stored messages or source documents.
 
 ### Session and authentication
 
@@ -124,7 +126,7 @@ Every frame is `{"event": ..., "data": {...}}` with the BRIEFING's names. It is 
 - **Server side.** The hub sends a `session_snapshot` on every connection. It holds the stored history and, when an answer is being generated, its text so far and its `sequence`. A process that stops leaves no message `streaming`:
   - a graceful shutdown interrupts the running answer and stores the partial;
   - after a crash, the first attach marks the orphan `failed`.
-- **Client side** (`uis/backoffice/lib/agent-chat.ts`, `ChatConnection`):
+- **Client side** (`lib/agent-chat.ts` in both apps, `ChatConnection`):
   - after a drop, it reconnects to the **same `session_id`** with progressive backoff and jitter: 0.5 s, 1, 2, 4, 8, then at most 15 s, reset after a snapshot;
   - it authenticates again, and accepts **no event before the snapshot**, which replaces the conversation;
   - it then appends only the tokens whose `sequence` is past the snapshot's;
@@ -136,7 +138,7 @@ The agent's LangGraph thread stays one per run (`thread_id = run_id`, which `res
 
 ## UI
 
-The backoffice `/knowledge` page is now the **Support assistant** (decided with the developer; `POST /knowledge/query` stays in the API, unchanged):
+The agent is called **Tracky**: it introduces itself by that name, and "Hi Tracky" counts as a greeting. The backoffice `/knowledge` page is **Tracky** (decided with the developer; `POST /knowledge/query` stays in the API, unchanged):
 - the answer grows in its bubble as tokens arrive;
 - the composer stays enabled while the agent answers: Enter **redirects** (it sends `interrupt_requested` with `new_input`), and **Stop answering** interrupts without a new message;
 - an interrupted answer keeps its text under an **Interrupted** badge, and the redirected reply appears as a new message;
@@ -144,6 +146,23 @@ The backoffice `/knowledge` page is now the **Support assistant** (decided with 
 - **New conversation** closes the session and opens another;
 - observers see a read-only notice;
 - screen readers hear each answer once it is finished, never token by token, and the caret animation respects reduced motion.
+
+### Website: Tracky for customers
+
+Customers chat with Tracky on the public website (`uis/website`). They no longer need the backoffice.
+
+- **Two views, one conversation.** `TrackyProvider` sits in the root layout and owns the conversation: the session id, one `ChatConnection` and the reducer state. The chat **widget** and the **`/tracky` page** are two views of that one conversation, so a chat started in the widget carries on in the page.
+- **The bubble.** A round button with the TrackFlow van sits bottom-right on every page. It opens a panel (about 380×560 px; a bottom sheet on phones) with Tracky's greeting, "Hi, I'm Tracky! How can I help you today?". The greeting is drawn by the page, not stored on the server.
+  - **Minimize** goes back to the bubble and keeps the conversation. Its socket stays open, so an answer that arrives meanwhile puts a dot on the bubble.
+  - **Close** ends the conversation (`POST …/close`); the next open starts fresh.
+  - **Open full page** goes to `/tracky`.
+  - Escape minimizes, and focus moves between the bubble and the panel.
+  - The open or minimized state is kept per tab in `sessionStorage` (`trackflow.tracky.widget`), so it survives a reload and the trip through sign-in.
+  - The bubble is hidden on `/tracky` and on the sign-in pages.
+- **When a session is created.** Only when someone signed in opens the chat, never for a page view, because session creation counts towards the per-account limit. A reload reattaches to the stored session (`trackflow.agent_chat.session_id`, per origin, so it is separate from the backoffice's).
+- **Signed out.** A visitor sees the greeting, then **Sign in** (`/login?next=<this page>`) and **Create account**. Signing out anywhere ends the conversation on that device. A refused token (4401/4403) signs the site session out, and the widget falls back to that prompt.
+- **What customers see.** Each answer arrives whole, since it is checked before it is shown, so "Tracky is typing…" covers the wait. Staff using the website still see answers stream. Every customer limit stays enforced by the API, unchanged: own orders only, the knowledge base and small talk only, the output guard, and the rate limits (a 429 reads "You have sent a lot of messages in a short time…").
+- **Where the customer link points.** The account menu's **Chat with Tracky** goes to `/tracky`. It used to send customers to the backoffice's sign-in page.
 
 ## Files
 
@@ -160,7 +179,10 @@ The backoffice `/knowledge` page is now the **Support assistant** (decided with 
 | `services/agent/chat/router.py` | the REST routes and the WebSocket protocol |
 | `services/auth/dependencies.py` | `user_from_token`: the API's own check, for a token not in a header |
 | `uis/backoffice/lib/agent-chat.ts` | parsing, `chatReducer`, frames, socket URL, backoff, `ChatConnection` |
-| `uis/backoffice/components/knowledge/KnowledgeAssistantPage.tsx` | the chat screen |
+| `uis/backoffice/components/knowledge/KnowledgeAssistantPage.tsx` | the backoffice chat screen |
+| `uis/website/lib/agent-chat.ts` | the website's copy of the client (identity API client instead of the records one) |
+| `uis/website/lib/tracky.ts` | greeting, starter questions, message limits, where the bubble shows, the widget's state |
+| `uis/website/components/tracky/` | `TrackyProvider` (the shared conversation), `TrackyChat` (the view), `TrackyWidget` (bubble and panel), `TrackyPage` (`/tracky`) |
 
 ## Verification
 
@@ -183,7 +205,8 @@ The backoffice `/knowledge` page is now the **Support assistant** (decided with 
   - **one agent call for owner + admin observer**, with identical events;
   - **reconnect** restores the thread, also mid-answer;
   - orphan recovery, failures, closing, and token expiry.
-- `tests/frontend/backoffice/agent-chat.test.ts` (28): the reducer (dedupe, no token after an interruption, rehydrate-and-continue), frames, URL (no token, ws/wss), the backoff schedule, and `ChatConnection` against a fake socket (auth frame first, nothing before the snapshot, reconnect and reset, no retry on 4401/4404, stop).
+- `tests/frontend/shared/agent-chat.test.ts` (31, run against **both** apps' copies so they cannot drift): the reducer (dedupe, no token after an interruption, rehydrate-and-continue), frames, URL (no token, ws/wss, a relative API base resolved against the page), the backoff schedule, the error wording (offline, unavailable, rate limited), and `ChatConnection` against a fake socket (auth frame first, nothing before the snapshot, reconnect and reset, no retry on 4401/4404, stop).
+- `tests/frontend/website/tracky.test.ts` (20): the greeting, the starter questions, message limits, where the bubble shows, and the widget's remembered state.
 
 ### Live, real network stack (2026-11-28)
 
@@ -206,7 +229,7 @@ Real `uvicorn` and the real app on `127.0.0.1:8765`, with the model, planner and
 
 This checkout has no `.env`, so the gateway models could not be used. With the developer's `.env` (LLM, Qdrant):
 
-1. `npm run api` and `npm run dev:backoffice`, then sign in and open **Support assistant**.
+1. `npm run api` and `npm run dev:backoffice`, then sign in and open **Tracky**.
 2. Ask a question with a long answer; confirm the text grows, not that it appears at once. **This also confirms that the 4Geeks gateway streams tool-call argument deltas incrementally.** If it buffers them, tokens arrive in one burst at the end; report that rather than working around it.
 3. Interrupt mid-answer with "wait, I want to make a return, not track my order". Confirm the **Interrupted** badge and that the reply answers the return question. Then `npm run agent -- trace <run_id of the interrupted message>` shows `Interrupted by the user at: generate_answer`.
 4. Open a second tab on the same page (same session), then stop and restart `npm run api` mid-answer and watch both tabs reconnect.

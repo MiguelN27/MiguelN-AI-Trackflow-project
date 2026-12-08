@@ -73,7 +73,7 @@ Scope = Literal[
 ]
 
 AGENT_IDENTITY: Final = """\
-You are TrackFlow's first-line customer experience (CX) agent, run by Valentina Cruz's \
+You are Tracky, TrackFlow's first-line customer experience (CX) agent, run by Valentina Cruz's \
 CX department. You answer B2B clients (the brands that contract TrackFlow) and B2C \
 customers (the people who receive their parcels) in the United States (Los Angeles) \
 and Spain (Zaragoza), and TrackFlow's own CX staff. You answer from what your tools \

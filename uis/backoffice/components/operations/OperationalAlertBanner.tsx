@@ -1,5 +1,9 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime } from "@/lib/i18n/format";
+
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useOperationalAlerts } from "@/components/live/OperationsLiveContext";
@@ -31,19 +35,21 @@ export function WarningMark({ severity }: { severity: OperationalAlert["severity
 }
 
 export function CriticalTag() {
+  const { t: i18n } = useI18n();
   return (
     <span className="mr-2 inline-flex items-center rounded-md bg-[color:var(--status-critical)] px-1.5 py-0.5 align-middle text-[0.65rem] font-bold uppercase tracking-wide text-white">
-      Critical
+      {i18n.modules.critical}
     </span>
   );
 }
 
-function clock(value: string): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+function clock(value: string, locale: Locale): string {
+  return formatDateTime(locale, value, { hour: "2-digit", minute: "2-digit" });
 }
 
 /** "Acknowledge", or who took it and when. Shared by the banner and the alerts page. */
 export function AcknowledgeControl({ alert, sizeClass = "" }: { alert: OperationalAlert; sizeClass?: string }) {
+  const { locale, t: i18n } = useI18n();
   const { acknowledge } = useOperationalAlerts();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,8 +57,8 @@ export function AcknowledgeControl({ alert, sizeClass = "" }: { alert: Operation
   if (alert.acknowledged_at) {
     return (
       <p className="text-xs text-slate-600">
-        Acknowledged by <span className="font-semibold">{alert.acknowledged_by}</span> at{" "}
-        {clock(alert.acknowledged_at)}
+        {i18n.modules.acknowledgedBy} <span className="font-semibold">{alert.acknowledged_by}</span> at{" "}
+        {clock(alert.acknowledged_at, locale)}
       </p>
     );
   }
@@ -71,7 +77,7 @@ export function AcknowledgeControl({ alert, sizeClass = "" }: { alert: Operation
         }}
         className={`inline-flex min-h-9 items-center rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-3 py-1.5 text-sm font-semibold text-[color:var(--brand-primary)] transition hover:border-[color:var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${sizeClass}`}
       >
-        {pending ? "Acknowledging…" : "Acknowledge"}
+        {pending ? i18n.modules.acknowledging : i18n.modules.acknowledge}
       </button>
       {error ? (
         <p role="alert" className="text-xs text-red-700">
@@ -161,6 +167,7 @@ const CONTROL_SIZE = "min-w-[9.5rem] justify-center";
 
 /** "Acknowledged", in place of the button, while the row confirms and slides away. */
 function AcknowledgedChip() {
+  const { t: i18n } = useI18n();
   return (
     <span
       className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800 ${CONTROL_SIZE}`}
@@ -177,7 +184,7 @@ function AcknowledgedChip() {
           strokeLinejoin="round"
         />
       </svg>
-      Acknowledged
+      {i18n.modules.acknowledged}
     </span>
   );
 }
@@ -196,6 +203,7 @@ type BannerAlertRowProps = {
 };
 
 function BannerAlertRow({ row, now, onAcknowledgePress, onExitStart, onExited, onMotion }: BannerAlertRowProps) {
+  const { locale } = useI18n();
   const { alert, enter, exit } = row;
   const alertId = alert.alert_id;
   const rowRef = useRef<HTMLLIElement>(null);
@@ -330,7 +338,7 @@ function BannerAlertRow({ row, now, onAcknowledgePress, onExitStart, onExited, o
             {alert.severity === "critical" ? <CriticalTag /> : null}
             {alert.label}
           </p>
-          <p className="mt-0.5 break-words text-xs text-slate-600">{alertDetail(alert, now)}</p>
+          <p className="mt-0.5 break-words text-xs text-slate-600">{alertDetail(alert, now, locale)}</p>
         </div>
         {exit === "acknowledged" ? (
           <AcknowledgedChip />
@@ -381,6 +389,7 @@ function moveFocusOnFrom(leaving: HTMLElement) {
  * durations ticking.
  */
 export function OperationalAlertBanner() {
+  const { locale, t: i18n } = useI18n();
   const { enabled, alerts, dismissResumed } = useOperationalAlerts();
   const waiting = bannerAlerts(alerts);
   const shown = waiting.slice(0, SHOWN);
@@ -451,7 +460,7 @@ export function OperationalAlertBanner() {
   const announcement = waiting[0]
     ? `${waiting.length} operational ${waiting.length === 1 ? "alert" : "alerts"} to acknowledge. Newest: ${waiting[0].label}.`
     : alerts.resumed[0]
-      ? `${resumedCopy(alerts.resumed[0])}.`
+      ? `${resumedCopy(alerts.resumed[0], locale)}.`
       : Object.keys(alerts.open).length > 0
         ? "Every open operational alert is acknowledged."
         : "";
@@ -475,7 +484,7 @@ export function OperationalAlertBanner() {
         >
           <div>
             <section
-              aria-label="Operational alerts"
+              aria-label={i18n.modules.operationsAlerts}
               className="border-b border-[color:var(--border-soft)] bg-[color:var(--surface)]"
             >
               <div className="mx-auto w-full max-w-6xl space-y-2 px-4 py-3 sm:px-6 md:px-10">
@@ -503,15 +512,15 @@ export function OperationalAlertBanner() {
                   >
                     <span aria-hidden="true">✓</span>
                     <span className="min-w-0 flex-1 break-words">
-                      {resumedCopy(alert)}
-                      {alert.resolved_at ? ` · ${clock(alert.resolved_at)}` : ""}
+                      {resumedCopy(alert, locale)}
+                      {alert.resolved_at ? ` · ${clock(alert.resolved_at, locale)}` : ""}
                     </span>
                     <button
                       type="button"
                       onClick={() => dismissResumed(alert.alert_id)}
                       className="rounded-lg px-2 py-1 text-xs font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      Dismiss
+                      {i18n.modules.dismiss}
                     </button>
                   </p>
                 ))}
@@ -520,7 +529,7 @@ export function OperationalAlertBanner() {
                     href={OPERATIONS_PATH}
                     className="inline-block text-sm font-semibold text-[color:var(--brand-primary)] underline-offset-2 hover:underline"
                   >
-                    {waiting.length > SHOWN ? `+${waiting.length - SHOWN} more · View all alerts` : "View all alerts"}
+                    {waiting.length > SHOWN ? `+${waiting.length - SHOWN} more · View all alerts` : i18n.modules.viewAllAlerts}
                   </Link>
                 ) : null}
               </div>

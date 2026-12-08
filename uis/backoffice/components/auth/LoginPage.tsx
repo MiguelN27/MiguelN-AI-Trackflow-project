@@ -1,5 +1,9 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -32,6 +36,7 @@ function resolveNextPath(): string {
 }
 
 export default function LoginPage() {
+  const { locale, t: i18n } = useI18n();
   const router = useRouter();
   const [values, setValues] = useState<LoginFormValues>(emptyLoginFormValues());
   const [errors, setErrors] = useState<FieldErrors<LoginField>>({});
@@ -80,13 +85,13 @@ export default function LoginPage() {
 
   return (
     <AuthCard
-      title="Sign in"
-      subtitle="Use your TrackFlow account to reach the internal operations workspace."
+      title={i18n.auth.signIn}
+      subtitle={i18n.auth.backofficeSubtitle}
       footer={
         <>
-          No account yet?{" "}
+          {i18n.auth.noAccount}{" "}
           <Link href="/register" className="font-semibold text-[color:var(--brand-primary)] hover:underline">
-            Create one
+            {i18n.auth.createOne}
           </Link>
         </>
       }
@@ -94,32 +99,31 @@ export default function LoginPage() {
       <form className="mt-6 grid gap-4" onSubmit={handleSubmit} noValidate>
         {showResetSuccess ? (
           <StateMessage tone="success">
-            Your password has been reset. Sign in with your new password.
+            {i18n.auth.passwordReset}
           </StateMessage>
         ) : null}
 
         {showRegistered ? (
           <StateMessage tone="success">
-            Your account was created, but we could not sign you in automatically. Sign in with the email and
-            password you just chose.
+            {i18n.auth.registerSignInFailed}
           </StateMessage>
         ) : null}
 
         <AuthField
-          label="Email"
+          label={i18n.auth.email}
           type="email"
           autoComplete="email"
-          placeholder="you@trackflow.com"
+          placeholder={i18n.auth.exampleEmail}
           value={values.email}
           onValueChange={(email) => updateValues({ email })}
           error={errors.email}
         />
 
         <AuthField
-          label="Password"
+          label={i18n.auth.password}
           type="password"
           autoComplete="current-password"
-          placeholder="Your password"
+          placeholder={i18n.auth.yourPassword}
           value={values.password}
           onValueChange={(password) => updateValues({ password })}
           error={errors.password}
@@ -130,18 +134,18 @@ export default function LoginPage() {
             href={FORGOT_PASSWORD_PATH}
             className="text-xs font-medium text-[color:var(--brand-primary)] hover:underline"
           >
-            Forgot your password?
+            {i18n.auth.forgotTitle}
           </Link>
         </div>
 
-        {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+        {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
 
         <button
           type="submit"
           disabled={isSubmitting}
           className="mt-2 rounded-xl bg-[color:var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting ? "Signing in..." : "Sign in"}
+          {isSubmitting ? i18n.auth.signingIn : i18n.auth.signIn}
         </button>
       </form>
     </AuthCard>

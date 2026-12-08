@@ -1,9 +1,12 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { FlapText } from "@/components/common/FlapText";
 import { Icon } from "@/components/common/Icon";
 import { StateMessage } from "@/components/common/StateMessage";
 import { RECORDS_ERROR_COPY, describeError } from "@/lib/friendly-error";
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
 import {
   candidateId,
   emptyCandidateFormValues,
@@ -22,11 +25,14 @@ import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "
 const CandidateCreateModal = dynamic(
   () => import("@/components/candidates/CandidateCreateModal").then((module) => module.CandidateCreateModal),
   {
-    loading: () => (
+    loading: function CandidateFormLoading() {
+      const { t } = useI18n();
+      return (
       <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-[rgb(12_28_63/0.35)]">
-        <span className="panel px-4 py-3 text-sm shadow-[var(--shadow-overlay)]">Loading candidate form...</span>
+        <span className="panel px-4 py-3 text-sm shadow-[var(--shadow-overlay)]">{t.candidates.loadingForm}</span>
       </div>
-    ),
+      );
+    },
   },
 );
 
@@ -68,12 +74,13 @@ function CandidateFilter({ label, placeholder, options, value, onChange }: Candi
 }
 
 export default function CandidatesListPage() {
+  const { t: i18n } = useI18n();
   return (
     <Suspense
       fallback={
         <main className="px-4 py-8 sm:px-6 sm:py-10">
           <div className="mx-auto w-full max-w-6xl">
-            <StateMessage tone="info">Loading candidate pipeline...</StateMessage>
+            <StateMessage tone="info">{i18n.candidates.loadingPipeline}</StateMessage>
           </div>
         </main>
       }
@@ -84,18 +91,19 @@ export default function CandidatesListPage() {
 }
 
 function CandidatesListContent() {
+  const { locale, t: i18n, format } = useI18n();
   const [candidates, setCandidates] = useState<CandidateRecord[]>([]);
   const [totalCandidates, setTotalCandidates] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageLimit, setPageLimit] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [listStatus, setListStatus] = useState<AsyncStatus>("loading");
-  const [listError, setListError] = useState<string | null>(null);
+  const [listFailure, setListFailure] = useState<{ cause: unknown; refreshing: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCreatingCandidate, setIsCreatingCandidate] = useState(false);
   const [createCandidateError, setCreateCandidateError] = useState<string | null>(null);
-  const [createCandidateSuccess, setCreateCandidateSuccess] = useState<string | null>(null);
+  const [createCandidateSuccess, setCreateCandidateSuccess] = useState(false);
   const [candidateFormValues, setCandidateFormValues] = useState<CandidateFormValues>(emptyCandidateFormValues());
 
   const searchParams = useSearchParams();
@@ -106,6 +114,9 @@ function CandidatesListContent() {
   const stageFilter = (searchParams.get("stage") ?? "").trim().toLowerCase();
 
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
+  const listError = listFailure
+    ? describeError(listFailure.cause, listFailure.refreshing ? i18n.candidates.refreshError : i18n.candidates.listError, RECORDS_ERROR_COPY, locale).message
+    : null;
 
   /**
    * Reloads the list in place after a create. It reports its own failure on the
@@ -117,7 +128,7 @@ function CandidatesListContent() {
       setListStatus("loading");
     }
 
-    setListError(null);
+    setListFailure(null);
 
     try {
       const data = await fetchCandidates();
@@ -127,7 +138,7 @@ function CandidatesListContent() {
       setPageLimit(data.limit);
       setListStatus("success");
     } catch (loadError) {
-      setListError(describeError(loadError, "Could not refresh the candidate list.", RECORDS_ERROR_COPY).message);
+      setListFailure({ cause: loadError, refreshing: true });
       setListStatus("error");
     }
   }
@@ -137,7 +148,7 @@ function CandidatesListContent() {
 
     async function loadCandidatesOnMount() {
       setListStatus("loading");
-      setListError(null);
+      setListFailure(null);
 
       try {
         const data = await fetchCandidates();
@@ -155,7 +166,7 @@ function CandidatesListContent() {
           return;
         }
 
-        setListError(describeError(loadError, "Could not load the candidate list.", RECORDS_ERROR_COPY).message);
+        setListFailure({ cause: loadError, refreshing: false });
         setListStatus("error");
       }
     }
@@ -167,13 +178,9 @@ function CandidatesListContent() {
     };
   }, [attempt]);
 
-  const totalLabel = useMemo(() => {
-    if (listStatus === "loading") {
-      return "Loading candidates...";
-    }
-
-    return `${totalCandidates} total candidates`;
-  }, [listStatus, totalCandidates]);
+  const totalLabel = listStatus === "loading"
+    ? i18n.candidates.loadingCandidates
+    : i18n.candidates.total(totalCandidates, format.number(totalCandidates));
 
   const normalizedCandidates = useMemo<CandidateListItem[]>(() => {
     return candidates.map((candidate, index) => {
@@ -234,13 +241,9 @@ function CandidatesListContent() {
     });
   }, [normalizedCandidates, searchTerm, statusFilter, stageFilter]);
 
-  const pageLabel = useMemo(() => {
-    if (listStatus === "loading") {
-      return "Loading page info...";
-    }
-
-    return `Page ${currentPage} • Limit ${pageLimit} • Showing ${filteredCandidates.length}`;
-  }, [currentPage, filteredCandidates.length, listStatus, pageLimit]);
+  const pageLabel = listStatus === "loading"
+    ? i18n.candidates.loadingPage
+    : i18n.candidates.pageInfo(format.number(currentPage), format.number(pageLimit), format.number(filteredCandidates.length));
 
   function updateQueryFilter(key: "status" | "stage", value: string): void {
     const params = new URLSearchParams(searchParams.toString());
@@ -261,13 +264,13 @@ function CandidatesListContent() {
     const validationError = validateCandidateForm(candidateFormValues);
     if (validationError) {
       setCreateCandidateError(validationError);
-      setCreateCandidateSuccess(null);
+      setCreateCandidateSuccess(false);
       return;
     }
 
     setIsCreatingCandidate(true);
     setCreateCandidateError(null);
-    setCreateCandidateSuccess(null);
+    setCreateCandidateSuccess(false);
 
     let isCreated = false;
 
@@ -278,8 +281,9 @@ function CandidatesListContent() {
       setCreateCandidateError(
         describeError(
           createError,
-          "Could not create the candidate. Check the details and try again.",
+          i18n.candidates.createError,
           RECORDS_ERROR_COPY,
+          locale,
         ).message,
       );
     } finally {
@@ -293,7 +297,7 @@ function CandidatesListContent() {
     // The record exists from here on. The form is cleared and success is shown
     // before the list reloads, so a failed refresh cannot invite duplicate submission.
     setCandidateFormValues(emptyCandidateFormValues());
-    setCreateCandidateSuccess("Candidate created successfully.");
+    setCreateCandidateSuccess(true);
     await refreshCandidates({ silent: true });
   }
 
@@ -303,28 +307,27 @@ function CandidatesListContent() {
       <section className="bg-[color:var(--board)] text-white">
         <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-10 md:grid-cols-[minmax(0,1.6fr)_minmax(17rem,1fr)] md:items-end">
           <div>
-            <h1 className="font-display text-[clamp(2.125rem,4.4vw,3.25rem)]">Candidate Pipeline Control Center</h1>
+            <h1 className="font-display text-[clamp(2.125rem,4.4vw,3.25rem)]">{i18n.candidates.dashboard}</h1>
             <p className="mt-3 max-w-3xl text-[0.9375rem] leading-relaxed sm:text-base">
-              Built with the same TrackFlow identity used across our operations platform. Recruit faster, keep decisions visible,
-              and move talent through each stage with confidence.
+              {i18n.candidates.intro}
             </p>
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-[var(--radius-panel)] bg-[color:var(--board-deep)] p-4 sm:p-5">
             <div>
-              <dt className="text-xs font-semibold text-[#dce6fb]">Candidates</dt>
+              <dt className="text-xs font-semibold text-[#dce6fb]">{i18n.candidates.title}</dt>
               <dd className="mt-1.5 text-[1.75rem]">
                 <FlapText text={String(totalCandidates)} />
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold text-[#dce6fb]">Page</dt>
+              <dt className="text-xs font-semibold text-[#dce6fb]">{i18n.candidates.page}</dt>
               <dd className="mt-1.5 text-[1.75rem]">
                 <FlapText text={String(currentPage)} />
               </dd>
             </div>
             <div className="col-span-2 border-t border-white/20 pt-3">
-              <dt className="text-xs font-semibold text-[#dce6fb]">Motto</dt>
-              <dd className="font-display mt-1 text-[1.375rem]">Faster routes, smarter deliveries</dd>
+              <dt className="text-xs font-semibold text-[#dce6fb]">{i18n.candidates.motto}</dt>
+              <dd className="font-display mt-1 text-[1.375rem]">{i18n.candidates.subtitle}</dd>
             </div>
           </dl>
         </div>
@@ -333,7 +336,7 @@ function CandidatesListContent() {
       <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <header className="flex flex-col gap-4 border-b-2 border-[color:var(--ink)] pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="font-display text-[1.875rem] text-[color:var(--ink)]">Candidate Pipeline</h2>
+            <h2 className="font-display text-[1.875rem] text-[color:var(--ink)]">{i18n.candidates.pipeline}</h2>
             <p className="mt-2 text-sm text-[color:var(--ink-muted)]">{totalLabel}</p>
             <p className="mt-1 text-sm text-[color:var(--ink-muted)]">{pageLabel}</p>
           </div>
@@ -342,13 +345,13 @@ function CandidatesListContent() {
             type="button"
             onClick={() => {
               setCreateCandidateError(null);
-              setCreateCandidateSuccess(null);
+              setCreateCandidateSuccess(false);
               setIsCreateModalOpen(true);
             }}
             className="btn-primary gap-2 self-start sm:self-auto"
           >
             <Icon name="plus" className="h-4 w-4" />
-            Register candidate
+            {i18n.candidates.register}
           </button>
         </header>
 
@@ -362,21 +365,21 @@ function CandidatesListContent() {
               type="search"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search by full name or email"
-              aria-label="Search by full name or email"
+              placeholder={i18n.candidates.search}
+              aria-label={i18n.candidates.search}
               className="field w-full pl-9"
             />
           </div>
           <CandidateFilter
-            label="Filter candidates by status"
-            placeholder="All statuses"
+            label={i18n.candidates.filterStatus}
+            placeholder={i18n.candidates.allStatuses}
             options={statusOptions}
             value={searchParams.get("status") ?? ""}
             onChange={(value) => updateQueryFilter("status", value)}
           />
           <CandidateFilter
-            label="Filter candidates by stage"
-            placeholder="All stages"
+            label={i18n.candidates.filterStage}
+            placeholder={i18n.candidates.allStages}
             options={stageOptions}
             value={searchParams.get("stage") ?? ""}
             onChange={(value) => updateQueryFilter("stage", value)}
@@ -384,26 +387,26 @@ function CandidatesListContent() {
         </section>
 
         <div className="mt-5">
-          {listStatus === "loading" ? <StateMessage tone="info">Loading candidates...</StateMessage> : null}
+          {listStatus === "loading" ? <StateMessage tone="info">{i18n.candidates.loadingCandidates}</StateMessage> : null}
 
           {listStatus === "error" && listError ? (
             <StateMessage tone="error">
               <p>{listError}</p>
               <button type="button" onClick={retry} className="btn-danger mt-3">
-                Try again
+                {i18n.candidates.retry}
               </button>
             </StateMessage>
           ) : null}
 
           {listStatus === "success" && normalizedCandidates.length === 0 ? (
             <p className="panel px-5 py-10 text-center text-[color:var(--ink-muted)]">
-              No candidates have been registered yet.
+              {i18n.candidates.noCandidates}
             </p>
           ) : null}
 
           {listStatus === "success" && normalizedCandidates.length > 0 && filteredCandidates.length === 0 ? (
             <p className="panel px-5 py-10 text-center text-[color:var(--ink-muted)]">
-              No candidates match the current search and filters.
+              {i18n.candidates.noMatches}
             </p>
           ) : null}
 
@@ -425,13 +428,13 @@ function CandidatesListContent() {
 
                       <div className="grid gap-0.5 text-sm text-[color:var(--ink)] sm:text-right">
                         <p>
-                          <span className="text-[color:var(--ink-muted)]">Position:</span> {candidate.position}
+                          <span className="text-[color:var(--ink-muted)]">{i18n.candidates.positionLabel}</span> {candidate.position}
                         </p>
                         <p>
-                          <span className="text-[color:var(--ink-muted)]">Status:</span> {candidate.status}
+                          <span className="text-[color:var(--ink-muted)]">{i18n.candidates.statusLabel}</span> {candidate.status}
                         </p>
                         <p>
-                          <span className="text-[color:var(--ink-muted)]">Stage:</span> {candidate.stage}
+                          <span className="text-[color:var(--ink-muted)]">{i18n.candidates.stageLabel}</span> {candidate.stage}
                         </p>
                       </div>
 
@@ -452,19 +455,19 @@ function CandidatesListContent() {
         <CandidateCreateModal
           candidateFormValues={candidateFormValues}
           isCreatingCandidate={isCreatingCandidate}
-          createCandidateError={createCandidateError}
-          createCandidateSuccess={createCandidateSuccess}
+          createCandidateError={createCandidateError ? localizeApiMessage(createCandidateError, locale) : null}
+          createCandidateSuccess={createCandidateSuccess ? i18n.candidates.created : null}
           onClose={() => setIsCreateModalOpen(false)}
           onSubmit={handleCreateCandidate}
           onFieldChange={(field, value) => {
             setCreateCandidateError(null);
-            setCreateCandidateSuccess(null);
+            setCreateCandidateSuccess(false);
             setCandidateFormValues((currentValues) => ({ ...currentValues, [field]: value }));
           }}
           onReset={() => {
             setCandidateFormValues(emptyCandidateFormValues());
             setCreateCandidateError(null);
-            setCreateCandidateSuccess(null);
+            setCreateCandidateSuccess(false);
           }}
         />
       ) : null}

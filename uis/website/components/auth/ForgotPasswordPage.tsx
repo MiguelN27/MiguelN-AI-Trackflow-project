@@ -1,5 +1,9 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthCard } from "@/components/auth/AuthCard";
@@ -22,10 +26,8 @@ const FORGOT_PASSWORD_FIELDS: readonly ForgotPasswordField[] = ["email"];
  * purpose; wording anything more specific here would hand back the very
  * difference the API withholds.
  */
-const CONFIRMATION_MESSAGE =
-  "If that address is registered, you'll receive a link shortly. Check your inbox, and your spam folder.";
-
 export default function ForgotPasswordPage() {
+  const { locale, t: i18n } = useI18n();
   const [values, setValues] = useState<ForgotPasswordFormValues>(emptyForgotPasswordFormValues());
   const [errors, setErrors] = useState<FieldErrors<ForgotPasswordField>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -69,36 +71,36 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthCard
-      title="Forgot your password?"
-      subtitle="Enter the email address on your account and we'll send you a link to set a new password."
+      title={i18n.auth.forgotTitle}
+      subtitle={i18n.auth.forgotSubtitle}
       footer={
         <>
-          Remembered it?{" "}
+          {i18n.auth.remembered}{" "}
           <Link href={LOGIN_PATH} className="text-link">
-            Back to sign in
+            {i18n.auth.backSignIn}
           </Link>
         </>
       }
     >
       <form className="mt-6 grid gap-4" onSubmit={handleSubmit} noValidate>
         <AuthField
-          label="Email"
+          label={i18n.auth.email}
           type="email"
           autoComplete="email"
-          placeholder="you@trackflow.com"
+          placeholder={i18n.auth.exampleEmail}
           value={values.email}
           onValueChange={(email) => updateValues({ email })}
           error={errors.email}
           disabled={isSent}
         />
 
-        {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+        {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
 
         {isSent ? (
           <>
-            <StateMessage tone="success">{CONFIRMATION_MESSAGE}</StateMessage>
+            <StateMessage tone="success">{i18n.auth.forgotConfirmation}</StateMessage>
             <p className="text-xs text-[color:var(--ink-muted)]">
-              Nothing arrived? Reload this page to request another link.
+              {i18n.auth.noEmail}
             </p>
           </>
         ) : null}
@@ -108,7 +110,7 @@ export default function ForgotPasswordPage() {
           disabled={isSubmitting || isSent}
           className="btn-primary mt-2 min-h-11"
         >
-          {isSent ? "Link sent" : isSubmitting ? "Sending..." : "Send reset link"}
+          {isSent ? i18n.auth.sent : isSubmitting ? i18n.auth.sending : i18n.auth.sendLink}
         </button>
       </form>
     </AuthCard>

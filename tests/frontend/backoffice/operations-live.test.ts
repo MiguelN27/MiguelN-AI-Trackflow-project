@@ -267,6 +267,15 @@ describe("copy", () => {
       "No longer watched: No outbound order registered at Zaragoza",
     );
   });
+
+  it("translates activity details while keeping the original alert label and location", () => {
+    const now = Date.parse("2026-11-30T10:14:00Z");
+    expect(alertDetail(alert(1), now, "es")).toMatch(/^desde hace 2 h 14 min · plazo previsto: 2 h · última orden:/);
+    expect(resumedCopy(resolved(1), "es")).toBe("Se reanudaron las órdenes de salida en Zaragoza");
+    expect(resumedCopy({ ...resolved(1), resolved_reason: "rule_disabled" }, "es")).toBe(
+      `Ya no se supervisa: ${resolved(1).label}`,
+    );
+  });
 });
 
 describe("calls", () => {

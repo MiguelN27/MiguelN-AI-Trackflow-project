@@ -1,10 +1,14 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { useCallback, useEffect, useState } from "react";
 import { BarTable } from "@/components/common/BarTable";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StateMessage } from "@/components/common/StateMessage";
 import { ForecastChart } from "@/components/forecast/ForecastChart";
+import { formatNumber, formatPercent } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
 import {
   describeForecastError,
   featureLabel,
@@ -15,20 +19,22 @@ import {
   type SalesForecast,
 } from "@/lib/forecast";
 
-const METRIC_ROWS: { key: keyof ForecastErrorMetrics; label: string; hint: string; format: (v: number) => string }[] = [
-  { key: "rmse_eur", label: "RMSE", hint: "typical error, large misses weigh more", format: formatEur },
-  { key: "rmse_pct_of_mean", label: "RMSE, % of mean month", hint: "the same, relative", format: (v) => `${v.toFixed(1)}%` },
-  { key: "mae_eur", label: "MAE", hint: "average absolute error", format: formatEur },
-  { key: "mape_pct", label: "MAPE", hint: "average error in percent", format: (v) => `${v.toFixed(1)}%` },
-  { key: "r2", label: "R² (K2 score)", hint: "share of the variation explained; 1 is perfect", format: (v) => v.toFixed(3) },
-  { key: "gini", label: "Normalized Gini", hint: "how well months are ranked; 1 is perfect", format: (v) => v.toFixed(3) },
+const percent = (value: number, locale: Locale) =>
+  formatPercent(locale, value / 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const score = (value: number, locale: Locale) =>
+  formatNumber(locale, value, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const METRIC_ROWS: { key: keyof ForecastErrorMetrics; format: (v: number, locale: Locale) => string }[] = [
+  { key: "rmse_eur", format: formatEur },
+  { key: "rmse_pct_of_mean", format: percent },
+  { key: "mae_eur", format: formatEur },
+  { key: "mape_pct", format: percent },
+  { key: "r2", format: score },
+  { key: "gini", format: score },
 ];
 
-const DIAGNOSIS_COPY: Record<string, string> = {
-  overfitting: "The model fits its training months much better than unseen ones.",
-  underfitting: "The model misses patterns even in its training months.",
-  good_fit: "Training and validation errors are close.",
-};
+function yearRange(years: number[]) {
+  return years.length ? `${years[0]}–${years[years.length - 1]}` : undefined;
+}
 
 /**
  * The monthly revenue forecast: how the XGBoost model did on the two test years it never
@@ -37,13 +43,15 @@ const DIAGNOSIS_COPY: Record<string, string> = {
  * model (docs/SALES_FORECAST.md).
  */
 export function SalesForecastPage() {
+  const { locale, t: i18n } = useI18n();
+  const copy = i18n.forecast;
   const [forecast, setForecast] = useState<SalesForecast | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [showTable, setShowTable] = useState(false);
 
   const retry = useCallback(() => {
-    setError(null);
+    setFailure(null);
     setAttempt((current) => current + 1);
   }, []);
 
@@ -54,7 +62,7 @@ export function SalesForecastPage() {
         if (active) setForecast(data);
       })
       .catch((failure: unknown) => {
-        if (active) setError(describeForecastError(failure));
+        if (active) setFailure({ cause: failure });
       });
     return () => {
       active = false;
@@ -62,15 +70,15 @@ export function SalesForecastPage() {
   }, [attempt]);
 
   const totalGain = forecast ? forecast.top_features.reduce((sum, item) => sum + item.gain, 0) : 0;
+  const error = failure ? describeForecastError(failure.cause, locale) : null;
+  const diagnosis = forecast?.diagnosis;
+  const diagnoses: Record<string, string[]> = copy.diagnosis;
+  const diagnosisText = diagnosis && Object.hasOwn(diagnoses, diagnosis.label) ? diagnoses[diagnosis.label] : null;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:px-10">
-      <PageHeader section="Commercial" title="Sales forecast">
-        Monthly revenue predicted by the forecasting model. It learned from{" "}
-        {forecast ? `${forecast.train_years[0]}–${forecast.train_years[forecast.train_years.length - 1]}` : "the training years"} and
-        forecast{" "}
-        {forecast ? `${forecast.test_years[0]}–${forecast.test_years[forecast.test_years.length - 1]}` : "the test years"} month by
-        month without seeing any of those months, so the comparison with the actual revenue is a fair test.
+      <PageHeader section={i18n.modules.commercialTeam} title={i18n.modules.salesForecast}>
+        {copy.intro(forecast ? yearRange(forecast.train_years) : undefined, forecast ? yearRange(forecast.test_years) : undefined)}
       </PageHeader>
 
       {error ? (
@@ -81,17 +89,17 @@ export function SalesForecastPage() {
             onClick={retry}
             className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
           >
-            Try again
+            {i18n.modules.retryAgain}
           </button>
         </StateMessage>
       ) : null}
-      {!forecast && !error ? <StateMessage tone="info">Loading the forecast…</StateMessage> : null}
+      {!forecast && !error ? <StateMessage tone="info">{i18n.modules.loadingForecast}</StateMessage> : null}
 
       {forecast ? (
         <div className="space-y-6">
           <section className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">Forecast against actual revenue</h2>
+              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{i18n.modules.forecastVsActual}</h2>
               <button
                 type="button"
                 onClick={() => setShowTable((current) => !current)}
@@ -99,14 +107,14 @@ export function SalesForecastPage() {
                 aria-controls="forecast-table"
                 className="text-sm font-semibold text-[color:var(--brand-primary)] hover:underline"
               >
-                {showTable ? "Hide table" : "Show table"}
+                {showTable ? i18n.modules.hideTable : i18n.modules.showTable}
               </button>
             </div>
             <p className="mt-1 text-sm text-slate-600">
               {forecast.band_coverage_pct !== null
-                ? `${forecast.band_coverage_pct.toFixed(1)}% of the test months fell inside the 80% band. `
+                ? `${copy.coverage(percent(forecast.band_coverage_pct, locale))} `
                 : null}
-              Mean month: {formatEur(forecast.mean_monthly_revenue_eur)}.
+              {copy.mean(formatEur(forecast.mean_monthly_revenue_eur, locale))}
             </p>
             <div className="mt-4">
               <ForecastChart months={forecast.months} />
@@ -114,10 +122,10 @@ export function SalesForecastPage() {
             {showTable ? (
               <div id="forecast-table" className="mt-4 overflow-x-auto">
                 <table className="min-w-full text-left text-sm tabular-nums">
-                  <caption className="sr-only">Monthly forecast, band, actual revenue and baseline</caption>
+                  <caption className="sr-only">{copy.caption}</caption>
                   <thead className="border-b border-[color:var(--border-soft)] text-xs uppercase tracking-[0.12em] text-slate-500">
                     <tr>
-                      {["Month", "Forecast", "Band low", "Band high", "Actual", "Seasonal naive"].map((label) => (
+                      {copy.columns.map((label) => (
                         <th key={label} scope="col" className="py-2 pr-4 font-semibold">
                           {label}
                         </th>
@@ -128,13 +136,13 @@ export function SalesForecastPage() {
                     {forecast.months.map((month) => (
                       <tr key={month.month} className="border-b border-[color:var(--border-soft)]/60">
                         <th scope="row" className="py-1.5 pr-4 font-medium">
-                          {formatMonth(month.month)}
+                          {formatMonth(month.month, locale)}
                         </th>
-                        <td className="py-1.5 pr-4">{formatEur(month.forecast_eur)}</td>
-                        <td className="py-1.5 pr-4">{formatEur(month.lower_eur)}</td>
-                        <td className="py-1.5 pr-4">{formatEur(month.upper_eur)}</td>
-                        <td className="py-1.5 pr-4">{month.actual_eur === null ? "—" : formatEur(month.actual_eur)}</td>
-                        <td className="py-1.5 pr-4">{month.baseline_eur === null ? "—" : formatEur(month.baseline_eur)}</td>
+                        <td className="py-1.5 pr-4">{formatEur(month.forecast_eur, locale)}</td>
+                        <td className="py-1.5 pr-4">{formatEur(month.lower_eur, locale)}</td>
+                        <td className="py-1.5 pr-4">{formatEur(month.upper_eur, locale)}</td>
+                        <td className="py-1.5 pr-4">{month.actual_eur === null ? "—" : formatEur(month.actual_eur, locale)}</td>
+                        <td className="py-1.5 pr-4">{month.baseline_eur === null ? "—" : formatEur(month.baseline_eur, locale)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -145,21 +153,21 @@ export function SalesForecastPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5">
-              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">Accuracy on the test years</h2>
+              <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{i18n.modules.acc}</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Against a seasonal naive baseline that repeats last year&apos;s month.
+                {copy.comparison}
               </p>
               <table className="mt-4 w-full text-left text-sm tabular-nums">
                 <thead className="border-b border-[color:var(--border-soft)] text-xs uppercase tracking-[0.12em] text-slate-500">
                   <tr>
                     <th scope="col" className="py-2 pr-3 font-semibold">
-                      Measure
+                      {i18n.modules.measure}
                     </th>
                     <th scope="col" className="py-2 pr-3 text-right font-semibold">
-                      Model
+                      {i18n.modules.model}
                     </th>
                     <th scope="col" className="py-2 text-right font-semibold">
-                      Baseline
+                      {i18n.modules.baseline}
                     </th>
                   </tr>
                 </thead>
@@ -167,13 +175,13 @@ export function SalesForecastPage() {
                   {METRIC_ROWS.map((row) => (
                     <tr key={row.key} className="border-b border-[color:var(--border-soft)]/60 align-top">
                       <th scope="row" className="py-2 pr-3 font-medium">
-                        {row.label}
-                        <span className="block text-xs font-normal text-slate-500">{row.hint}</span>
+                        {copy.metrics[row.key][0]}
+                        <span className="block text-xs font-normal text-slate-500">{copy.metrics[row.key][1]}</span>
                       </th>
                       <td className="py-2 pr-3 text-right font-semibold text-[color:var(--foreground)]">
-                        {row.format(forecast.model[row.key])}
+                        {row.format(forecast.model[row.key], locale)}
                       </td>
-                      <td className="py-2 text-right text-slate-600">{row.format(forecast.baseline[row.key])}</td>
+                      <td className="py-2 text-right text-slate-600">{row.format(forecast.baseline[row.key], locale)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -182,7 +190,7 @@ export function SalesForecastPage() {
 
             <section className="space-y-6 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5">
               <BarTable
-                title="What drives the forecast (share of model gain)"
+                title={i18n.modules.forecastDrivers}
                 rows={forecast.top_features.map((item) => ({
                   key: item.feature,
                   label: featureLabel(item.feature),
@@ -190,7 +198,7 @@ export function SalesForecastPage() {
                 }))}
                 unit="%"
               />
-              {forecast.diagnosis ? (
+              {diagnosis ? (
                 <div className="flex items-start gap-3 rounded-xl border border-[color:var(--border-soft)] p-4 text-sm">
                   <span
                     aria-hidden="true"
@@ -200,13 +208,11 @@ export function SalesForecastPage() {
                   </span>
                   <p className="text-slate-700">
                     <span className="font-semibold text-[color:var(--foreground)]">
-                      Fit diagnosis: {forecast.diagnosis.label.replace(/_/g, " ")}.
+                      {i18n.modules.fitDiagnosis} {diagnosisText?.[0] ?? diagnosis.label.replace(/_/g, " ")}.
                     </span>{" "}
-                    {DIAGNOSIS_COPY[forecast.diagnosis.label] ?? null}
-                    {forecast.diagnosis.corrective_action
-                      ? ` Proposed correction: ${forecast.diagnosis.corrective_action.replace(/_/g, " ")} (${
-                          forecast.diagnosis.corrective_action_applied ? "applied" : "not applied yet"
-                        }).`
+                    {diagnosisText?.[1]}
+                    {diagnosis.corrective_action
+                      ? ` ${copy.correction(diagnosis.corrective_action.replace(/_/g, " "), diagnosis.corrective_action_applied)}`
                       : null}
                   </p>
                 </div>

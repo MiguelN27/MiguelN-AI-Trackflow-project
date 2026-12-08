@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { type KeyboardEvent, useState } from "react";
 import { type ForecastMonth, formatEur, formatEurMillions, formatMonth } from "@/lib/forecast";
 
@@ -29,6 +31,7 @@ function niceDomain(values: number[]): [number, number, number] {
 }
 
 export function ForecastChart({ months }: { months: ForecastMonth[] }) {
+  const { locale, t: i18n } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
   const values = months.flatMap((m) => [m.lower_eur, m.upper_eur, m.forecast_eur, ...(m.actual_eur ? [m.actual_eur] : [])]);
   const [low, high, step] = niceDomain(values);
@@ -74,15 +77,15 @@ export function ForecastChart({ months }: { months: ForecastMonth[] }) {
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-600" aria-hidden="true">
         <span className="flex items-center gap-2">
           <span className="inline-block h-0.5 w-5 rounded bg-[color:var(--chart-forecast)]" />
-          Forecast
+          {i18n.modules.forecast}
           <span className="inline-block h-3 w-5 rounded-sm bg-[color:var(--chart-forecast)]/15" />
-          80% band
+          {i18n.forecast.band}
         </span>
         <span className="flex items-center gap-2">
           <span className="relative inline-block h-0.5 w-5 rounded bg-[color:var(--chart-actual)]">
             <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--chart-actual)]" />
           </span>
-          Actual revenue
+          {i18n.modules.actualRevenue}
         </span>
       </div>
 
@@ -90,7 +93,7 @@ export function ForecastChart({ months }: { months: ForecastMonth[] }) {
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="h-auto w-full touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--brand-primary)]"
         role="img"
-        aria-label={`Monthly revenue forecast against actual revenue, ${formatMonth(months[0].month)} to ${formatMonth(months[last].month)}. Use the left and right arrow keys to read each month; the table below lists every value.`}
+        aria-label={i18n.forecast.chart(formatMonth(months[0].month, locale), formatMonth(months[last].month, locale))}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onMouseLeave={() => setHover(null)}
@@ -100,14 +103,14 @@ export function ForecastChart({ months }: { months: ForecastMonth[] }) {
           <g key={tick}>
             <line x1={PAD.left} x2={PAD.left + PLOT_W} y1={y(tick)} y2={y(tick)} stroke="currentColor" className="text-slate-200" strokeWidth={1} />
             <text x={PAD.left - 8} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-[11px] tabular-nums">
-              {formatEurMillions(tick)}
+              {formatEurMillions(tick, locale)}
             </text>
           </g>
         ))}
         {months.map((m, i) =>
           i % 3 === 0 ? (
             <text key={m.month} x={x(i)} y={HEIGHT - 12} textAnchor="middle" className="fill-slate-500 text-[11px]">
-              {formatMonth(m.month)}
+              {formatMonth(m.month, locale)}
             </text>
           ) : null,
         )}
@@ -121,7 +124,7 @@ export function ForecastChart({ months }: { months: ForecastMonth[] }) {
 
         {/* Direct labels at the line ends, in text ink beside the coloured mark. */}
         <text x={x(last) + 8} y={y(months[last].forecast_eur)} dy="0.32em" className="fill-[color:var(--foreground)] text-[11px] font-semibold">
-          Forecast
+          {i18n.modules.forecast}
         </text>
         {lastActual?.actual_eur != null ? (
           <text
@@ -130,7 +133,7 @@ export function ForecastChart({ months }: { months: ForecastMonth[] }) {
             dy={lastActual.actual_eur > months[last].forecast_eur ? "-0.6em" : "1.2em"}
             className="fill-[color:var(--foreground)] text-[11px] font-semibold"
           >
-            Actual
+            {i18n.modules.actual}
           </text>
         ) : null}
 
@@ -165,22 +168,22 @@ export function ForecastChart({ months }: { months: ForecastMonth[] }) {
           className="pointer-events-none absolute top-10 z-10 w-56 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-3 text-xs shadow-lg"
           style={{ left: tooltipLeft }}
         >
-          <p className="font-semibold text-[color:var(--foreground)]">{formatMonth(hovered.month)}</p>
+          <p className="font-semibold text-[color:var(--foreground)]">{formatMonth(hovered.month, locale)}</p>
           <dl className="mt-1 space-y-0.5 text-slate-600">
             <div className="flex justify-between gap-3">
-              <dt>Forecast</dt>
-              <dd className="font-semibold tabular-nums text-[color:var(--foreground)]">{formatEur(hovered.forecast_eur)}</dd>
+              <dt>{i18n.modules.forecast}</dt>
+              <dd className="font-semibold tabular-nums text-[color:var(--foreground)]">{formatEur(hovered.forecast_eur, locale)}</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt>80% band</dt>
+              <dt>{i18n.forecast.band}</dt>
               <dd className="tabular-nums">
-                {formatEurMillions(hovered.lower_eur)}–{formatEurMillions(hovered.upper_eur)}
+                {formatEurMillions(hovered.lower_eur, locale)}–{formatEurMillions(hovered.upper_eur, locale)}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt>Actual</dt>
+              <dt>{i18n.modules.actual}</dt>
               <dd className="font-semibold tabular-nums text-[color:var(--foreground)]">
-                {hovered.actual_eur === null ? "not yet" : formatEur(hovered.actual_eur)}
+                {hovered.actual_eur === null ? i18n.forecast.notYet : formatEur(hovered.actual_eur, locale)}
               </dd>
             </div>
           </dl>

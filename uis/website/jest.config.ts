@@ -25,6 +25,7 @@ const config: Config = {
     "lib/auth-storage.ts",
     "lib/auth-api-client.ts",
     "lib/friendly-error.ts",
+    "lib/agent-chat.ts",
     "services/auth-service.ts",
   ],
 };

@@ -1,37 +1,43 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { useEffect, useState } from "react";
 import { useRfpLive } from "@/components/rfp/RfpLiveContext";
 import { BACKOFF_MAX_MS, type ConnectionState } from "@/lib/live-stream";
+import type { Messages } from "@/lib/i18n/messages";
+import { chatCopy } from "@/lib/i18n/chat-copy";
+import type { Locale } from "@/lib/i18n/config";
 
 type Display = { label: string; announcement: string; dot: string; retry: boolean };
 
-function describe(connection: ConnectionState, offline: boolean, now: number): Display | null {
+function describe(connection: ConnectionState, offline: boolean, now: number, locale: Locale, copy: Messages["rfp"]["live"]): Display | null {
+  const common = chatCopy[locale];
   if (offline && connection.kind !== "unavailable" && connection.kind !== "idle") {
     return {
-      label: "Offline",
-      announcement: "You are offline. New RFPs will appear when the connection is back.",
+      label: common.offline,
+      announcement: copy.offlineNotice,
       dot: "bg-slate-400",
       retry: false,
     };
   }
   switch (connection.kind) {
     case "connecting":
-      return { label: "Connecting…", announcement: "", dot: "bg-slate-400", retry: false };
+      return { label: common.connecting, announcement: "", dot: "bg-slate-400", retry: false };
     case "live":
-      return { label: "Live", announcement: "Live RFP updates connected.", dot: "bg-emerald-500", retry: false };
+      return { label: common.live, announcement: copy.connected, dot: "bg-emerald-500", retry: false };
     case "reconnecting": {
       const seconds = Math.min(BACKOFF_MAX_MS / 1000, Math.max(0, Math.ceil((connection.retryAt - now) / 1000)));
       return {
-        label: seconds > 0 ? `Reconnecting in ${seconds} s` : "Reconnecting…",
-        announcement: "Live RFP updates lost. Reconnecting.",
+        label: copy.reconnecting(seconds),
+        announcement: copy.disconnected,
         dot: "bg-amber-500",
         retry: seconds > 0,
       };
     }
     case "unavailable":
       return connection.reason === "forbidden"
-        ? { label: "Live updates unavailable", announcement: "", dot: "bg-slate-400", retry: false }
+        ? { label: copy.unavailable, announcement: "", dot: "bg-slate-400", retry: false }
         : null;
     default:
       return null;
@@ -44,6 +50,7 @@ function describe(connection: ConnectionState, offline: boolean, now: number): D
  * state once, never the countdown.
  */
 export function RfpLiveIndicator() {
+  const { locale, t: i18n } = useI18n();
   const { enabled, connection, offline, reconnectNow } = useRfpLive();
   const [now, setNow] = useState(() => Date.now());
   const counting = connection.kind === "reconnecting";
@@ -60,14 +67,16 @@ export function RfpLiveIndicator() {
   }, [counting]);
 
   if (!enabled) return null;
-  const display = describe(connection, offline, now);
+  const display = describe(connection, offline, now, locale, i18n.rfp.live);
   if (!display) return null;
 
   return (
     <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-      <span className="flex items-center gap-1.5" aria-hidden="true">
+      {/* Below `sm` the header has room for the dot only; the label stays as its tooltip, and
+          screen readers get the announcement below either way. */}
+      <span className="flex items-center gap-1.5" aria-hidden="true" title={display.label}>
         <span className={`h-2 w-2 shrink-0 rounded-full ${display.dot}`} />
-        <span className="whitespace-nowrap">{display.label}</span>
+        <span className="hidden whitespace-nowrap sm:inline">{display.label}</span>
       </span>
       <span className="sr-only" role="status" aria-live="polite">
         {display.announcement}
@@ -78,7 +87,7 @@ export function RfpLiveIndicator() {
           onClick={reconnectNow}
           className="whitespace-nowrap rounded-lg px-1.5 py-1 text-[color:var(--brand-primary)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Retry now
+          {i18n.modules.retryNow}
         </button>
       ) : null}
     </div>

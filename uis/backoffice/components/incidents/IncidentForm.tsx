@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { StateMessage } from "@/components/common/StateMessage";
 import { IncidentField, controlClassName } from "@/components/incidents/IncidentField";
 import { useFlowTelemetry } from "@/hooks/useFlowTelemetry";
@@ -56,6 +58,7 @@ function toIncidentFieldErrors(fieldErrors: Record<string, string>): IncidentFie
 }
 
 export function IncidentForm({ onCreated }: IncidentFormProps) {
+  const { locale, t: i18n } = useI18n();
   const [values, setValues] = useState<IncidentFormValues>(emptyIncidentFormValues());
   const [fieldErrors, setFieldErrors] = useState<IncidentFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -98,7 +101,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
     if (hasFieldErrors(validation)) {
       flow.validationFailedFields(validation);
       setFieldErrors(validation);
-      setFormError("Please fix the highlighted fields and submit again.");
+      setFormError(i18n.modules.pleaseFix);
       setConfirmation(null);
       return;
     }
@@ -120,7 +123,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
       flow.submitFailed();
       const described = describeError(
         submitError,
-        "Please fix the highlighted fields and submit again.",
+        i18n.modules.pleaseFix,
         INCIDENT_ERROR_COPY,
       );
 
@@ -134,7 +137,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
   return (
     <form className="grid gap-5 md:grid-cols-2" onSubmit={handleSubmit} noValidate>
       <IncidentField
-        label="Title"
+        label={i18n.modules.title}
         required
         error={fieldErrors.title}
         hint={`A short summary. Up to ${TITLE_MAX_LENGTH} characters.`}
@@ -148,14 +151,14 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
             onChange={(event) => updateValues({ title: event.target.value })}
             maxLength={TITLE_MAX_LENGTH}
             autoComplete="off"
-            placeholder="Pallet left the dock two units short"
+            placeholder={i18n.incidents.sampleTitle}
             className={controlClassName(Boolean(fieldErrors.title))}
           />
         )}
       </IncidentField>
 
       <IncidentField
-        label="Description"
+        label={i18n.modules.description}
         required
         error={fieldErrors.description}
         hint="What happened, where, and anything the assigned team will need."
@@ -168,13 +171,13 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
             onChange={(event) => updateValues({ description: event.target.value })}
             maxLength={DESCRIPTION_MAX_LENGTH}
             rows={4}
-            placeholder="Pallet 42 left the dock two units short. Both units are unscanned and not on the shelf."
+            placeholder={i18n.incidents.sampleDescription}
             className={controlClassName(Boolean(fieldErrors.description))}
           />
         )}
       </IncidentField>
 
-      <IncidentField label="Category" required error={fieldErrors.category}>
+      <IncidentField label={i18n.modules.category} required error={fieldErrors.category}>
         {(control) => (
           <select
             {...control}
@@ -185,10 +188,10 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
             }}
             className={controlClassName(Boolean(fieldErrors.category))}
           >
-            <option value="">Select a category...</option>
+            <option value="">{i18n.modules.selectCategory}</option>
             {INCIDENT_CATEGORIES.map((category) => (
               <option key={category} value={category}>
-                {formatCategoryLabel(category)}
+                {formatCategoryLabel(category, locale)}
               </option>
             ))}
           </select>
@@ -196,10 +199,10 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
       </IncidentField>
 
       <IncidentField
-        label="Origin"
+        label={i18n.modules.origin}
         required
         error={fieldErrors.origin}
-        hint={values.origin ? describeOrigin(values.origin) : "Who noticed this."}
+        hint={values.origin ? describeOrigin(values.origin, locale) : "Who noticed this."}
       >
         {(control) => (
           <select
@@ -211,10 +214,10 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
             }}
             className={controlClassName(Boolean(fieldErrors.origin))}
           >
-            <option value="">Select an origin...</option>
+            <option value="">{i18n.modules.selectOrigin}</option>
             {INCIDENT_ORIGINS.map((origin) => (
               <option key={origin} value={origin}>
-                {formatOriginLabel(origin)}
+                {formatOriginLabel(origin, locale)}
               </option>
             ))}
           </select>
@@ -226,7 +229,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
         appears once the origin is `branch`; it never gates the field.
       */}
       <IncidentField
-        label="Branch"
+        label={i18n.modules.branch}
         required
         error={fieldErrors.branch}
         emphasis={
@@ -247,10 +250,10 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
             }}
             className={controlClassName(Boolean(fieldErrors.branch))}
           >
-            <option value="">Select a branch...</option>
+            <option value="">{i18n.modules.selectBranch}</option>
             {INCIDENT_BRANCHES.map((branch) => (
               <option key={branch} value={branch}>
-                {formatBranchLabel(branch)}
+                {formatBranchLabel(branch, locale)}
               </option>
             ))}
           </select>
@@ -258,7 +261,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
       </IncidentField>
 
       <IncidentField
-        label="Status"
+        label={i18n.modules.status}
         required
         error={fieldErrors.status}
         hint="New reports are Open. Change this only if the incident is already being handled or is already closed."
@@ -278,7 +281,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
           >
             {INCIDENT_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {formatStatusLabel(status)}
+                {formatStatusLabel(status, locale)}
               </option>
             ))}
           </select>
@@ -286,7 +289,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
       </IncidentField>
 
       <p className="text-xs text-slate-500 md:col-span-2">
-        The reference number and the created and updated timestamps are generated when you submit.
+        {i18n.incidents.timestamps}
       </p>
 
       {/*
@@ -298,14 +301,16 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
 
         {confirmation ? (
           <StateMessage tone="success">
-            <p className="font-semibold">Incident registered.</p>
+            <p className="font-semibold">{i18n.modules.incidentCreated}</p>
             <p className="mt-1">
-              &ldquo;{confirmation.title}&rdquo; was filed as{" "}
-              <strong>{formatStatusLabel(confirmation.status)}</strong> at{" "}
-              <strong>{formatBranchLabel(confirmation.branch)}</strong>.
+              {i18n.incidents.filed(
+                confirmation.title,
+                formatStatusLabel(confirmation.status, locale),
+                formatBranchLabel(confirmation.branch, locale),
+              )}
             </p>
             <p className="mt-1 font-mono text-xs break-all">
-              Reference:{" "}
+              {i18n.modules.reference}{" "}
               <Link
                 href={`/incidents/${encodeURIComponent(confirmation.id)}`}
                 className="font-semibold underline underline-offset-4"
@@ -314,9 +319,9 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
               </Link>
             </p>
             <p className="mt-2">
-              The form is cleared and ready for the next report, or{" "}
+              {i18n.incidents.nextReport}{" "}
               <Link href="/incidents" className="font-semibold underline underline-offset-4">
-                open the incident list
+                {i18n.incidents.openList}
               </Link>
               .
             </p>
@@ -329,7 +334,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
           href="/incidents"
           className="rounded-xl border border-[color:var(--border-soft)] px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-[color:var(--brand-primary)]/5"
         >
-          Back to list
+          {i18n.modules.backList}
         </Link>
         <button
           type="submit"
@@ -343,7 +348,7 @@ export function IncidentForm({ onCreated }: IncidentFormProps) {
                 aria-hidden="true"
                 className="h-4 w-4 animate-spin rounded-full border-2 border-[color:var(--on-brand)]/40 border-t-[color:var(--on-brand)]"
               />
-              Registering...
+              {i18n.modules.registering}
             </>
           ) : (
             "Register incident"

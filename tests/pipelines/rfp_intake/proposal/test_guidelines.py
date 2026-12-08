@@ -14,7 +14,7 @@ from data.pipelines.rfp_intake.proposal.render import render_section
 from tests.pipelines.rfp_intake.proposal import support
 from tests.pipelines.rfp_intake.support import ROOT
 
-BRIEFING = ROOT / "agentic-workflow-context.md"
+BRIEFING = ROOT / "contexts" / "agentic-workflow-context.md"
 
 
 def briefing_section(number: int) -> str:

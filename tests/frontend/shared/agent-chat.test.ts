@@ -1,4 +1,5 @@
 import {
+  CHAT_RATE_LIMITED,
   CHAT_SESSIONS_API,
   ChatConnection,
   type ChatState,
@@ -17,10 +18,10 @@ import {
   parseServerEvent,
   reconnectDelay,
 } from "@/lib/agent-chat";
-import { NetworkError } from "@/lib/api-client";
+import { ApiError, NetworkError } from "@identity-api-client";
 import { clearToken, storeToken } from "@/lib/auth-storage";
-import { installBrowser, removeBrowser } from "../shared/support/browser";
-import { API, jsonResponse, scriptFetch } from "../shared/support/http";
+import { installBrowser, removeBrowser } from "./support/browser";
+import { API, jsonResponse, scriptFetch } from "./support/http";
 
 const SESSION = "6f1c2a9e-1d6b-4b4e-9a64-3f9e8c1b2d70";
 
@@ -194,17 +195,37 @@ describe("buildChatSocketUrl", () => {
     expect(buildChatSocketUrl(SESSION)).not.toContain("secret");
   });
 
-  it("uses wss:// for an https API", () => {
+  // Each app reads its own variable (the backoffice NEXT_PUBLIC_API_URL, the website
+  // NEXT_PUBLIC_AUTH_API_URL), so both are set to the same value.
+  function withApiBase(base: string, run: (build: typeof buildChatSocketUrl) => void): void {
     jest.isolateModules(() => {
-      const previous = process.env.NEXT_PUBLIC_API_URL;
-      process.env.NEXT_PUBLIC_API_URL = "https://api.trackflow.example";
+      const previous = [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_AUTH_API_URL];
+      process.env.NEXT_PUBLIC_API_URL = base;
+      process.env.NEXT_PUBLIC_AUTH_API_URL = base;
       try {
-        const { buildChatSocketUrl: build } = jest.requireActual("@/lib/agent-chat");
-        expect(build(SESSION)).toBe(`wss://api.trackflow.example/agent/chat/ws?session_id=${SESSION}`);
+        run(jest.requireActual("@/lib/agent-chat").buildChatSocketUrl);
       } finally {
-        process.env.NEXT_PUBLIC_API_URL = previous;
+        [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_AUTH_API_URL] = previous;
       }
     });
+  }
+
+  it("uses wss:// for an https API", () => {
+    withApiBase("https://api.trackflow.example", (build) => {
+      expect(build(SESSION)).toBe(`wss://api.trackflow.example/agent/chat/ws?session_id=${SESSION}`);
+    });
+  });
+
+  it("resolves a relative API base against the page's origin", () => {
+    installBrowser();
+    Object.defineProperty(window, "location", { value: { origin: "https://www.trackflow.example" } });
+    try {
+      withApiBase("/backend", (build) => {
+        expect(build(SESSION)).toBe(`wss://www.trackflow.example/backend/agent/chat/ws?session_id=${SESSION}`);
+      });
+    } finally {
+      removeBrowser();
+    }
   });
 });
 
@@ -245,7 +266,15 @@ describe("createChatSession", () => {
   });
 
   it("explains a network failure in plain words", () => {
-    expect(describeChatError(new NetworkError(new TypeError("Failed to fetch")))).toMatch(/Could not reach/);
+    expect(describeChatError(new NetworkError(new TypeError("Failed to fetch")))).toMatch(/Could not reach Tracky/);
+  });
+
+  it("asks the person to wait when the account hit its message limit", () => {
+    expect(describeChatError(new ApiError(429, { detail: "Too many requests." }))).toBe(CHAT_RATE_LIMITED);
+  });
+
+  it("says Tracky is unavailable when the API fails", () => {
+    expect(describeChatError(new ApiError(503, { detail: "AI paused" }))).toMatch(/^Tracky is unavailable/);
   });
 });
 

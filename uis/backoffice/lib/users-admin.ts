@@ -15,7 +15,7 @@ export const USERS_ADMIN_PATH = "/admin/users";
 export const ROLE_OPTIONS: readonly { role: UserRole; label: string; description: string }[] = [
   { role: "admin", label: "Administrator", description: "Staff, plus accounts and roles" },
   { role: "manager", label: "Manager", description: "Staff: every backoffice module" },
-  { role: "user", label: "Customer", description: "Own account and the support assistant" },
+  { role: "user", label: "Customer", description: "Own account and Tracky, the support assistant" },
 ];
 
 export type ManagedUser = {

@@ -10,6 +10,13 @@ import type { SVGProps } from "react";
  * in sync.
  */
 const PATHS = {
+  globe: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <ellipse cx="10" cy="10" rx="3.25" ry="7" />
+      <path d="M3 10h14" />
+    </>
+  ),
   check: <path d="M4.5 10.5l3.6 3.6 7.4-8.2" />,
   cross: <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />,
   "arrow-right": <path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" />,
@@ -37,6 +44,8 @@ const PATHS = {
     </>
   ),
   menu: <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />,
+  minus: <path d="M5 10h10" />,
+  expand: <path d="M11.5 4.5h4v4M8.5 15.5h-4v-4M15.5 4.5L11 9M4.5 15.5L9 11" />,
   plus: <path d="M10 4.5v11M4.5 10h11" />,
   upload: <path d="M10 12.5V3.8M6.2 7.4L10 3.6l3.8 3.8M3.8 12.8v3.4h12.4v-3.4" />,
   download: <path d="M10 3.6v8.8M6.2 8.6l3.8 3.8 3.8-3.8M3.8 12.8v3.4h12.4v-3.4" />,

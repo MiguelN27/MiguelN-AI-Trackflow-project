@@ -80,7 +80,13 @@ from data.pipelines import rag
 from services.agent import nodes, planner, respond
 from services.agent.config import get_agent_settings
 from services.agent.errors import AgentContractError, AgentGraphBuildError
-from services.agent.guardrails import input_guard, isolation, output_guard, scope, session
+from services.agent.guardrails import (
+    input_guard,
+    isolation,
+    output_guard,
+    scope,
+    session,
+)
 from services.agent.memory import classifier, policy
 from services.agent.memory import store as memory_store
 from services.agent.state import (
@@ -134,6 +140,7 @@ from services.agent.state import (
     VALIDATE_OUTPUT,
     AgentState,
     lookup_succeeded,
+    spanish_fixed_texts,
 )
 from services.agent.tools import mcp_client
 from services.agent.tools.contracts import MAX_PRODUCTS, MAX_TICKETS
@@ -422,7 +429,7 @@ NODES: Final[tuple[NodeSpec, ...]] = (
     NodeSpec(
         RECEIVE_QUESTION,
         nodes.receive_question,
-        reads=frozenset({"question"}),
+        reads=frozenset({"question", "session"}),
         writes=frozenset({"question", "error"}),
     ),
     NodeSpec(
@@ -434,7 +441,7 @@ NODES: Final[tuple[NodeSpec, ...]] = (
     NodeSpec(
         REFUSE_REQUEST,
         nodes.refuse_request,
-        reads=frozenset({"guard"}),
+        reads=frozenset({"guard", "session"}),
         writes=frozenset({"answer"}),
     ),
     NodeSpec(
@@ -512,19 +519,19 @@ NODES: Final[tuple[NodeSpec, ...]] = (
     NodeSpec(
         ANSWER_LOOKUP_FAILED,
         nodes.answer_lookup_failed,
-        reads=frozenset({"ticket_lookup", "stock_lookup"}),
+        reads=frozenset({"ticket_lookup", "stock_lookup", "session"}),
         writes=frozenset({"answer"}),
     ),
     NodeSpec(
         ANSWER_NO_INFORMATION,
         nodes.answer_no_information,
-        reads=frozenset(),
+        reads=frozenset({"session"}),
         writes=frozenset({"answer"}),
     ),
     NodeSpec(
         COMPOSE_RESPONSE,
         nodes.compose_response,
-        reads=frozenset({"answer", "memory_resolution", "memory_reply", "memory_proposal"}),
+        reads=frozenset({"answer", "memory_resolution", "memory_reply", "memory_proposal", "session"}),
         writes=frozenset({"answer"}),
     ),
 )
@@ -737,6 +744,7 @@ def graph_fingerprint() -> str:
                 MEMORY_ALREADY_RESOLVED,
             ],
         },
+        "spanish_fixed_texts": spanish_fixed_texts(),
         "fallback_answers": [
             TICKET_NOT_FOUND_ANSWER,
             TICKET_UNAVAILABLE_ANSWER,

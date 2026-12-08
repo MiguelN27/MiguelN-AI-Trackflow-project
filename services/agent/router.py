@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from services.agent import runner
 from services.agent.chat.router import router as chat_router
 from services.agent.errors import AgentRunError
-from services.agent.guardrails.session import Session, audience_for_role
+from services.agent.guardrails.session import Language, Session, audience_for_role
 from services.agent.memory.store import ConversationNotFound, get_memory_store
 from services.agent.models import (
     AgentAnswer,
@@ -63,9 +63,9 @@ CONVERSATION_NOT_FOUND = "Conversation not found"
 STAFF_ONLY = "Only TrackFlow staff can read this"
 
 
-def session_of(user: UserInDB) -> Session:
+def session_of(user: UserInDB, language: Language = "en") -> Session:
     """The agent session of a signed-in account: staff or customer, by its role."""
-    return Session(audience=audience_for_role(user.role), email=user.email)
+    return Session(audience=audience_for_role(user.role), email=user.email, language=language)
 
 
 def require_staff(user: UserInDB) -> None:
@@ -86,7 +86,7 @@ def query_agent(body: AgentQuestion, user: CurrentUser, request: Request) -> Age
             body.question,
             user_id=user.id,
             conversation_id=None if body.conversation_id is None else str(body.conversation_id),
-            session=session_of(user),
+            session=session_of(user, body.language),
         )
     except ConversationNotFound as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, CONVERSATION_NOT_FOUND) from error

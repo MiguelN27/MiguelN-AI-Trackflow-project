@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useSession } from "@/components/auth/AuthProvider";
@@ -15,6 +17,7 @@ import { LOGIN_PATH } from "@/lib/auth-storage";
  * and offers a retry, rather than pretending the user was signed out.
  */
 export function AuthGuard({ children }: { children: ReactNode }) {
+  const { t: i18n } = useI18n();
   const { status, error, retry } = useSession();
 
   if (status === "authenticated") {
@@ -25,7 +28,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
     return (
       <main className="mx-auto flex w-full max-w-xl flex-col px-6 py-24">
         <StateMessage tone="error">
-          <p className="font-semibold">We could not check your session.</p>
+          <p className="font-semibold">{i18n.auth.checkFailed}</p>
           <p className="mt-1">{error}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
@@ -33,10 +36,10 @@ export function AuthGuard({ children }: { children: ReactNode }) {
               onClick={retry}
               className="inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
             >
-              Try again
+              {i18n.auth.retry}
             </button>
             <Link href={LOGIN_PATH} className="text-sm font-semibold text-[color:var(--brand-primary)] hover:underline">
-              Go to sign in
+              {i18n.auth.goSignIn}
             </Link>
           </div>
         </StateMessage>
@@ -51,7 +54,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
         aria-hidden="true"
       />
       <p role="status" className="mt-4 text-sm text-slate-600">
-        {status === "loading" ? "Checking your session..." : "Redirecting to sign in..."}
+        {status === "loading" ? i18n.auth.checkingSession : i18n.auth.redirecting}
       </p>
     </main>
   );

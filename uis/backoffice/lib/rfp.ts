@@ -14,6 +14,9 @@
 
 import { ApiError, parseResponseJson, requestAuthenticatedApi } from "@/lib/api-client";
 import { describeError, type ErrorCopy } from "@/lib/friendly-error";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { messages } from "@/lib/i18n/messages";
 
 export const RFP_PATH = "/rfp";
 const TICKETS_API = "/rfp/tickets";
@@ -40,117 +43,36 @@ export type RfpStatus =
   | "failed"
   | "rejected";
 
-export const STATUS_LABELS: Record<RfpStatus, string> = {
-  analyzing: "Analyzing",
-  discarded: "Discarded",
-  intake_complete: "Intake complete",
-  drafting: "Drafting",
-  under_evaluation: "Under evaluation",
-  needs_human_review: "Needs human review",
-  waiting_for_approval: "Waiting for approval",
-  done: "Done",
-  failed: "Failed",
-  rejected: "Rejected",
-};
+export const STATUS_LABELS: Record<RfpStatus, string> = messages.en.rfp.statuses;
 
-export const DEPARTMENT_NAMES: Record<string, string> = {
-  warehouse: "Warehouse Operations",
-  lastmile: "Last Mile and Carrier Management",
-  reverse: "Reverse Logistics",
-};
+export const DEPARTMENT_NAMES: Record<string, string> = messages.en.rfp.departments;
 
-export const SERVICE_LABELS: Record<string, string> = {
-  warehousing: "Warehousing",
-  last_mile: "Last mile",
-  reverse_logistics: "Returns",
-};
+export const SERVICE_LABELS: Record<string, string> = messages.en.rfp.services;
 
-export const COUNTRY_NAMES: Record<string, string> = { US: "United States", ES: "Spain" };
+export const COUNTRY_NAMES: Record<string, string> = messages.en.rfp.countries;
 
 /** Part 2's stages (`data/pipelines/rfp_intake/proposal/graph.py`), as Sales reads them. */
-export const PROPOSAL_STAGES: readonly { key: string; label: string }[] = [
-  { key: "plan_assignments", label: "Assign the sections" },
-  { key: "retrieve_knowledge", label: "Look up TrackFlow's policies" },
-  { key: "generate_section", label: "Write the draft" },
-  { key: "check_readability", label: "Check readability" },
-  { key: "check_relevance", label: "Check it answers the RFP" },
-  { key: "check_compliance", label: "Check the company guidelines" },
-  { key: "merge_evaluation", label: "Combine the checks" },
-  { key: "accept_section", label: "Section passed" },
-  { key: "escalate_section", label: "Sent for human review" },
-  { key: "synthesize_proposal", label: "Assemble the approval tickets" },
-  { key: "complete_drafting", label: "Hand off for approval" },
-];
+export const PROPOSAL_STAGES: readonly { key: string; label: string }[] = Object.entries(messages.en.rfp.proposals).map(([key, label]) => ({ key, label }));
 
 /** Part 3's stages (`data/pipelines/rfp_intake/approval/graph.py`), as Sales reads them. */
-export const APPROVAL_STAGES: readonly { key: string; label: string }[] = [
-  { key: "open_approval", label: "Open the approvals" },
-  { key: "arbitrate", label: "Check the departments agree" },
-  { key: "open_review", label: "Ask the owner" },
-  { key: "validate_decision", label: "Check the owner's decision" },
-  { key: "start_revision", label: "Send back for changes" },
-  { key: "revise_section", label: "Revise the section" },
-  { key: "sign_off", label: "Owner approved" },
-  { key: "record_rejection", label: "Owner rejected" },
-  { key: "withdraw", label: "Request withdrawn" },
-  { key: "compose_final_document", label: "Compose the final document" },
-  { key: "complete_approval", label: "Deliver to Sales" },
-  { key: "close_rejected", label: "Close the proposal" },
-];
+export const APPROVAL_STAGES: readonly { key: string; label: string }[] = Object.entries(messages.en.rfp.approvalStages).map(([key, label]) => ({ key, label }));
 
 /** A section's approval in Part 3 (`approval_status`). */
-export const APPROVAL_STATUS_LABELS: Record<string, string> = {
-  pending: "Waiting for the owner's decision",
-  changes_requested: "Being revised",
-  approved: "Approved",
-  rejected: "Rejected",
-  withdrawn: "Withdrawn",
-};
+export const APPROVAL_STATUS_LABELS: Record<string, string> = messages.en.rfp.approvalStatuses;
 
-export const DECISION_ACTION_LABELS: Record<string, string> = {
-  approve: "approved",
-  request_changes: "requested changes",
-  reject: "rejected",
-  withdrawn: "withdrew the request",
-};
+export const DECISION_ACTION_LABELS: Record<string, string> = messages.en.rfp.decisions;
 
 /** Briefing §7, one plain sentence per conflict trigger (`approval/arbitration.py`). */
-export const TRIGGER_LABELS: Record<string, string> = {
-  "volume-vs-capacity": "Last mile planned more orders than the warehouse can handle",
-  "returns-sla-breach": "A section promised returns processing in under 48 hours",
-  "currency-mismatch": "A section quoted the wrong currency for the client's country",
-};
+export const TRIGGER_LABELS: Record<string, string> = messages.en.rfp.triggers;
 
 /** A section's place in the generator-evaluator loop. */
-export const SECTION_STATUS_LABELS: Record<string, string> = {
-  pending: "Waiting to be drafted",
-  drafting: "Writing the draft",
-  under_evaluation: "Checking the draft",
-  passed: "Passed every check",
-  needs_human_review: "Needs human review",
-  failed: "Could not be drafted",
-};
+export const SECTION_STATUS_LABELS: Record<string, string> = messages.en.rfp.sections;
 
 /** Briefing §5, one plain sentence per rule id (`proposal/guidelines.py`). */
-export const RULE_LABELS: Record<string, string> = {
-  "currency-by-country": "Prices in the client's currency (USD for the US, EUR for Spain)",
-  "on-time-sla-stated": "States the on-time delivery SLA (%)",
-  "returns-min-48h": "Never promises returns processing in under 48 hours",
-  "volume-discount-table": "Includes a volume discount tier table",
-  "no-carrier-rates": "Never discloses rates negotiated with carriers",
-};
+export const RULE_LABELS: Record<string, string> = messages.en.rfp.rules;
 
 /** The graph's stages, in run order, as Sales reads them (`data/pipelines/rfp_intake/graph.py`). */
-export const STAGES: readonly { key: string; label: string }[] = [
-  { key: "convert_to_markdown", label: "Convert the PDF to text" },
-  { key: "classify_document", label: "Check it is an RFP" },
-  { key: "measure_readability", label: "Measure readability" },
-  { key: "extract_metadata", label: "Extract the client's details" },
-  { key: "plan_departments", label: "Split the work by department" },
-  { key: "analyze_department", label: "Department analysis" },
-  { key: "synthesize_brief", label: "Write the Sales brief" },
-  { key: "complete_intake", label: "Hand off to proposal drafting" },
-];
+export const STAGES: readonly { key: string; label: string }[] = Object.entries(messages.en.rfp.stages).map(([key, label]) => ({ key, label }));
 
 export type RfpTicketAccepted = {
   ticket_id: string;
@@ -769,11 +691,17 @@ export function pollDelay(
 }
 
 /** "1 of 2 departments approved". */
-export function approvalSummary(detail: Pick<RfpTicketDetail, "sections">): string {
+export function approvalSummary(detail: Pick<RfpTicketDetail, "sections">, locale: Locale = "en"): string {
   const active = detail.sections.filter((section) => section.approval_status);
   const approved = active.filter((section) => section.approval_status === "approved").length;
-  const noun = active.length === 1 ? "department" : "departments";
-  return `${approved} of ${active.length} ${noun} approved`;
+  return messages[locale].rfp.approvals(approved, active.length);
+}
+
+type RfpLabels = "departments" | "countries" | "services" | "approvalStatuses" | "decisions" | "rules" | "triggers";
+
+export function rfpLabel(group: RfpLabels, code: string, locale: Locale = "en"): string {
+  const labels: Readonly<Record<string, string>> = messages[locale].rfp[group];
+  return Object.hasOwn(labels, code) ? labels[code] : code;
 }
 
 /** A section's approval in one plain line, for anyone reading the ticket. */
@@ -782,33 +710,33 @@ export function approvalLine(
     RfpSection,
     "approval_status" | "owner" | "approver" | "approved_at" | "review_round" | "review_rounds" | "max_review_rounds" | "decision_pending"
   >,
+  locale: Locale = "en",
 ): string {
+  const copy = messages[locale].rfp;
   const status = section.approval_status;
-  if (!status) return "Not in approval yet";
+  if (!status) return copy.notInApproval;
   if (status === "approved") {
-    const when = section.approved_at ? ` on ${formatDate(section.approved_at)}` : "";
-    return `Approved by ${section.approver ?? section.owner}${when}`;
+    return copy.approvedBy(section.approver ?? section.owner, section.approved_at ? formatDate(section.approved_at, locale) : undefined);
   }
   if (status === "changes_requested") {
     // `review_rounds` already counts the revision under way.
-    const of = section.max_review_rounds ? ` of ${section.max_review_rounds}` : "";
-    return `Changes requested: revision ${section.review_rounds}${of} in progress`;
+    return copy.changes(section.review_rounds, section.max_review_rounds);
   }
   if (status === "pending") {
-    if (section.decision_pending) return `${section.owner}'s decision is being applied`;
-    return `Waiting for ${section.owner} (round ${section.review_round})`;
+    if (section.decision_pending) return copy.applyingDecision(section.owner);
+    return copy.waitingFor(section.owner, section.review_round);
   }
-  return APPROVAL_STATUS_LABELS[status] ?? status;
+  return rfpLabel("approvalStatuses", status, locale);
 }
 
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleString("en-GB", {
+export function formatDate(value: string, locale: Locale = "en"): string {
+  return formatDateTime(locale, value, {
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }, "en-GB");
 }
 
 /** Plain-language check before a file is sent; null when it can be uploaded. */
@@ -824,56 +752,53 @@ export function checkPdf(file: { name: string; type: string; size: number }): st
  * "analyze_department:warehouse" -> "Department analysis: Warehouse Operations";
  * "generate_section:reverse#2" -> "Write the draft: Reverse Logistics (attempt 2)".
  */
-export function stageLabel(stage: string | null): string {
-  if (!stage || stage === "queued") return "Queued";
+export function stageLabel(stage: string | null, locale: Locale = "en"): string {
+  const copy = messages[locale].rfp;
+  if (!stage || stage === "queued") return copy.queued;
   const [key, target = ""] = stage.split(":");
   if (key === "awaiting_approval") {
-    const names = target.split(",").filter(Boolean).map((dept) => DEPARTMENT_NAMES[dept] ?? dept);
-    return names.length ? `Waiting for approval: ${names.join(", ")}` : "Waiting for approval";
+    const names = target.split(",").filter(Boolean).map((dept) => rfpLabel("departments", dept, locale));
+    return copy.waitingForApproval(names.join(", "));
   }
   const [department, number] = target.split("#");
-  const approvalStage = APPROVAL_STAGES.find((item) => item.key === key);
-  const label =
-    STAGES.find((item) => item.key === key)?.label ??
-    PROPOSAL_STAGES.find((item) => item.key === key)?.label ??
-    approvalStage?.label ??
-    key.replaceAll("_", " ");
+  const stages: Readonly<Record<string, string>> = { ...copy.stages, ...copy.proposals, ...copy.approvalStages };
+  const label = Object.hasOwn(stages, key) ? stages[key] : key.replaceAll("_", " ");
   if (!department) return label;
   // Part 3 numbers review rounds; Parts 1-2 number drafting attempts.
-  const suffix = number ? (approvalStage ? ` (round ${number})` : ` (attempt ${number})`) : "";
-  return `${label}: ${DEPARTMENT_NAMES[department] ?? department}${suffix}`;
+  return copy.stageWithDepartment(label, rfpLabel("departments", department, locale), number, Object.hasOwn(copy.approvalStages, key));
 }
 
 /** A section's progress through the loop, in one plain line. */
-export function sectionStatusLine(section: Pick<RfpSection, "draft_status" | "draft_iterations" | "max_iterations">): string {
+export function sectionStatusLine(section: Pick<RfpSection, "draft_status" | "draft_iterations" | "max_iterations">, locale: Locale = "en"): string {
   const status = section.draft_status ?? "pending";
-  const label = SECTION_STATUS_LABELS[status] ?? status;
+  const copy = messages[locale].rfp;
+  const labels: Readonly<Record<string, string>> = copy.sections;
+  const label = Object.hasOwn(labels, status) ? labels[status] : status;
   if (!section.draft_iterations) return label;
-  const of = section.max_iterations ? ` of ${section.max_iterations}` : "";
-  return `${label} · attempt ${section.draft_iterations}${of}`;
+  return copy.sectionAttempt(label, section.draft_iterations, section.max_iterations);
 }
 
 export type StageProgress = { key: string; label: string; state: "done" | "current" | "pending" | "failed" };
 
 /** The run so far, stage by stage, from the ticket's events. */
-export function stageProgress(detail: Pick<RfpTicketDetail, "status" | "current_stage" | "events" | "error_stage">): StageProgress[] {
+export function stageProgress(detail: Pick<RfpTicketDetail, "status" | "current_stage" | "events" | "error_stage">, locale: Locale = "en"): StageProgress[] {
   const base = (node: string) => node.split(":")[0];
   const done = new Set(detail.events.filter((event) => event.outcome === "completed").map((event) => base(event.node)));
   const failedStage = detail.status === "failed" && detail.error_stage ? base(detail.error_stage) : null;
   const current = detail.status === "analyzing" && detail.current_stage ? base(detail.current_stage) : null;
   // The stage running now wins over "done": one department's worker can finish
   // while another is still analysing.
-  return STAGES.map(({ key, label }) => {
+  return Object.entries(messages[locale].rfp.stages).map(([key, label]) => {
     if (key === failedStage) return { key, label, state: "failed" };
     if (key === current) return { key, label, state: "current" };
     return { key, label, state: done.has(key) ? "done" : "pending" };
   });
 }
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+export function formatBytes(bytes: number, locale: Locale = "en"): string {
+  if (bytes < 1024) return `${formatNumber(locale, bytes)} B`;
+  if (bytes < 1024 * 1024) return `${formatNumber(locale, Math.round(bytes / 1024))} KB`;
+  return `${formatNumber(locale, bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }
 
 // --- Calls ---------------------------------------------------------------------------------

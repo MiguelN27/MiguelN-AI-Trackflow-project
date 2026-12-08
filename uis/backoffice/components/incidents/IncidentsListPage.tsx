@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { StateMessage } from "@/components/common/StateMessage";
 import { IncidentStatusControl } from "@/components/incidents/IncidentStatusControl";
 import { IncidentSummaryPanel } from "@/components/incidents/IncidentSummaryPanel";
@@ -36,11 +38,12 @@ const selectClassName =
  * the supplier directory.
  */
 export default function IncidentsListPage() {
+  const { t: i18n } = useI18n();
   return (
     <Suspense
       fallback={
         <main className="mx-auto w-full max-w-6xl px-6 py-10 md:px-10">
-          <StateMessage tone="info">Loading incidents...</StateMessage>
+          <StateMessage tone="info">{i18n.modules.loadingIncidents}</StateMessage>
         </main>
       }
     >
@@ -50,6 +53,7 @@ export default function IncidentsListPage() {
 }
 
 function IncidentsListContent() {
+  const { locale, t: i18n } = useI18n();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [listStatus, setListStatus] = useState<AsyncStatus>("loading");
   const [listError, setListError] = useState<string | null>(null);
@@ -156,22 +160,20 @@ function IncidentsListContent() {
       <div className="space-y-6">
         <section className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)]/90 p-6 shadow-[0_24px_90px_rgba(37,99,235,0.12)] backdrop-blur md:p-8">
           <p className="font-mono text-xs uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
-            Incident Manager
+            {i18n.modules.incidentManager}
           </p>
           <h1 className="mt-3 text-3xl font-semibold leading-tight text-[color:var(--foreground)] md:text-4xl">
-            Every operational incident, in one place.
+            {i18n.modules.allIncidents}
           </h1>
           <p className="mt-3 max-w-3xl text-sm text-slate-600 md:text-base">
-            Lost parcels, carrier failures, inventory discrepancies and customer complaints - logged
-            from the warehouse floor or from headquarters, filtered by state, origin and branch, and
-            moved along their lifecycle without leaving the table.
+            {i18n.incidents.listIntro}
           </p>
 
           <Link
             href="/incidents/new"
             className="mt-6 inline-flex min-h-12 items-center rounded-xl bg-[color:var(--brand-primary)] px-6 py-3 text-base font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)]"
           >
-            Report an incident
+            {i18n.modules.reportIncident}
           </Link>
         </section>
 
@@ -181,10 +183,10 @@ function IncidentsListContent() {
         <section className="rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-6 shadow-[0_16px_38px_-28px_rgba(37,99,235,0.35)] md:p-8">
           <header className="mb-6 flex flex-col gap-4 border-b border-[color:var(--border-soft)] pb-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2 className="text-2xl font-semibold text-[color:var(--foreground)]">Incidents</h2>
+              <h2 className="text-2xl font-semibold text-[color:var(--foreground)]">{i18n.modules.incidents}</h2>
               <p className="mt-1 text-sm text-slate-600" aria-live="polite">
                 {listStatus === "loading"
-                  ? "Loading incidents..."
+                  ? i18n.modules.loadingIncidents
                   : `${incidents.length} ${incidents.length === 1 ? "incident" : "incidents"}${
                       activeFilterCount > 0 ? " match the filters" : " on record"
                     }`}
@@ -197,62 +199,62 @@ function IncidentsListContent() {
                 onClick={clearFilters}
                 className="self-start rounded-xl border border-[color:var(--border-soft)] px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-[color:var(--brand-primary)]/5"
               >
-                Clear {activeFilterCount === 1 ? "filter" : "filters"}
+                {i18n.modules.clear} {activeFilterCount === 1 ? "filter" : "filters"}
               </button>
             ) : null}
           </header>
 
           <div className="mb-6 grid gap-3 sm:grid-cols-3">
             <label className="block text-sm text-slate-600">
-              <span className="mb-1 block font-medium text-[color:var(--foreground)]">Status</span>
+              <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.status}</span>
               <select
                 value={filters.status}
                 onChange={(event) => updateQueryFilter("status", event.target.value)}
                 className={selectClassName}
               >
-                <option value="">All statuses</option>
+                <option value="">{i18n.modules.allStatuses}</option>
                 {INCIDENT_STATUSES.map((status) => (
                   <option key={status} value={status}>
-                    {formatStatusLabel(status)}
+                    {formatStatusLabel(status, locale)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="block text-sm text-slate-600">
-              <span className="mb-1 block font-medium text-[color:var(--foreground)]">Origin</span>
+              <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.origin}</span>
               <select
                 value={filters.origin}
                 onChange={(event) => updateQueryFilter("origin", event.target.value)}
                 className={selectClassName}
               >
-                <option value="">All origins</option>
+                <option value="">{i18n.modules.allOrigins}</option>
                 {INCIDENT_ORIGINS.map((origin) => (
                   <option key={origin} value={origin}>
-                    {formatOriginLabel(origin)}
+                    {formatOriginLabel(origin, locale)}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="block text-sm text-slate-600">
-              <span className="mb-1 block font-medium text-[color:var(--foreground)]">Branch</span>
+              <span className="mb-1 block font-medium text-[color:var(--foreground)]">{i18n.modules.branch}</span>
               <select
                 value={filters.branch}
                 onChange={(event) => updateQueryFilter("branch", event.target.value)}
                 className={selectClassName}
               >
-                <option value="">All branches</option>
+                <option value="">{i18n.modules.allBranches}</option>
                 {INCIDENT_BRANCHES.map((branch) => (
                   <option key={branch} value={branch}>
-                    {formatBranchLabel(branch)}
+                    {formatBranchLabel(branch, locale)}
                   </option>
                 ))}
               </select>
             </label>
           </div>
 
-          {isFirstLoad ? <StateMessage tone="info">Loading incidents...</StateMessage> : null}
+          {isFirstLoad ? <StateMessage tone="info">{i18n.modules.loadingIncidents}</StateMessage> : null}
 
           {/*
             A failed load keeps whatever was already listed and offers a retry, so
@@ -266,10 +268,10 @@ function IncidentsListContent() {
                 onClick={retry}
                 className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-red-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
               >
-                Try again
+                {i18n.modules.retryAgain}
               </button>
               {incidents.length > 0 ? (
-                <p className="mt-3 text-xs">The incidents below are from the last successful load.</p>
+                <p className="mt-3 text-xs">{i18n.incidents.cached}</p>
               ) : null}
             </StateMessage>
           ) : null}
@@ -279,38 +281,33 @@ function IncidentsListContent() {
             <StateMessage tone="info">
               {activeFilterCount > 0 ? (
                 <>
-                  <p className="font-semibold">No incidents match these filters.</p>
+                  <p className="font-semibold">{i18n.modules.noIncidentsFilter}</p>
                   <p className="mt-1">
-                    Nothing on record is{" "}
-                    {[
-                      filters.status ? `"${formatStatusLabel(filters.status)}"` : null,
-                      filters.origin ? `from "${formatOriginLabel(filters.origin)}"` : null,
-                      filters.branch ? `at "${formatBranchLabel(filters.branch)}"` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                    . Try widening the filters or clearing them.
+                    {i18n.incidents.noFilterMatches(
+                      filters.status ? formatStatusLabel(filters.status, locale) : undefined,
+                      filters.origin ? formatOriginLabel(filters.origin, locale) : undefined,
+                      filters.branch ? formatBranchLabel(filters.branch, locale) : undefined,
+                    )}
                   </p>
                   <button
                     type="button"
                     onClick={clearFilters}
                     className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
                   >
-                    Clear filters
+                    {i18n.modules.clearFilters}
                   </button>
                 </>
               ) : (
                 <>
-                  <p className="font-semibold">No incidents have been registered yet.</p>
+                  <p className="font-semibold">{i18n.modules.noIncidents}</p>
                   <p className="mt-1">
-                    When something goes wrong in a warehouse, with a carrier or with a customer
-                    order, report it here and it will show up in this table and in the metrics above.
+                    {i18n.incidents.emptyIntro}
                   </p>
                   <Link
                     href="/incidents/new"
                     className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-[color:var(--brand-primary)] px-4 py-2 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)]"
                   >
-                    Report the first incident
+                    {i18n.modules.reportFirstIncident}
                   </Link>
                 </>
               )}
@@ -321,27 +318,27 @@ function IncidentsListContent() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
                 <caption className="sr-only">
-                  Registered incidents, with the status of each one editable in the last column.
+                  {i18n.incidents.listCaption}
                 </caption>
                 <thead>
                   <tr className="border-b border-[color:var(--border-soft)] text-xs uppercase tracking-[0.14em] text-slate-500">
                     <th scope="col" className="py-3 pr-4 font-semibold">
-                      Incident
+                      {i18n.modules.incident}
                     </th>
                     <th scope="col" className="py-3 pr-4 font-semibold">
-                      Category
+                      {i18n.modules.category}
                     </th>
                     <th scope="col" className="py-3 pr-4 font-semibold">
-                      Origin
+                      {i18n.modules.origin}
                     </th>
                     <th scope="col" className="py-3 pr-4 font-semibold">
-                      Branch
+                      {i18n.modules.branch}
                     </th>
                     <th scope="col" className="py-3 pr-4 font-semibold">
-                      Reported
+                      {i18n.modules.reported}
                     </th>
                     <th scope="col" className="py-3 font-semibold">
-                      Status
+                      {i18n.modules.status}
                     </th>
                   </tr>
                 </thead>
@@ -374,13 +371,13 @@ function IncidentsListContent() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="py-4 pr-4">{formatCategoryLabel(incident.category)}</td>
-                      <td className="py-4 pr-4">{formatOriginLabel(incident.origin)}</td>
-                      <td className="py-4 pr-4">{formatBranchLabel(incident.branch)}</td>
+                      <td className="py-4 pr-4">{formatCategoryLabel(incident.category, locale)}</td>
+                      <td className="py-4 pr-4">{formatOriginLabel(incident.origin, locale)}</td>
+                      <td className="py-4 pr-4">{formatBranchLabel(incident.branch, locale)}</td>
                       <td className="py-4 pr-4 text-xs text-slate-500">
-                        <p>{formatTimestamp(incident.created_at)}</p>
+                        <p>{formatTimestamp(incident.created_at, locale)}</p>
                         {incident.updated_at !== incident.created_at ? (
-                          <p className="mt-1">Updated {formatTimestamp(incident.updated_at)}</p>
+                          <p className="mt-1">{i18n.modules.updated} {formatTimestamp(incident.updated_at, locale)}</p>
                         ) : null}
                       </td>
                       <td className="py-4">

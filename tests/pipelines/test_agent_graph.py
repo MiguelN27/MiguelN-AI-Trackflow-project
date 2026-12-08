@@ -123,7 +123,7 @@ def plan(*steps: dict[str, Any], decided_by: str = "model", ignored=()) -> dict[
 KNOWLEDGE_PLAN = plan(step("knowledge_base"))
 
 # The `session` a run without one gets: staff, owning no order (SEC-114).
-STAFF_SESSION: dict[str, Any] = {"audience": "staff", "owned_orders": []}
+STAFF_SESSION: dict[str, Any] = {"audience": "staff", "owned_orders": [], "language": "en"}
 
 # What `recall_memory` returns while the memory is empty (every test starts so).
 EMPTY_RECALL: dict[str, Any] = {
@@ -815,7 +815,7 @@ def test_the_trace_records_nodes_and_decisions_in_order(fake_rag, graph, store):
         decide_memory,
         composed,
     ) = trace.events
-    assert receive.input == {"question": "  Return window? "}
+    assert receive.input == {"question": "  Return window? ", "session": STAFF_SESSION}
     assert receive.output == {"question": "Return window?"}
     assert guarded.output["guard"]["action"] == "allow"
     assert guarded.output["guard"]["category"] == "in_domain"

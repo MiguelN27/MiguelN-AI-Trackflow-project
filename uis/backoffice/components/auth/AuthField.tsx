@@ -1,5 +1,8 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { useId, type InputHTMLAttributes } from "react";
 
 type AuthFieldProps = {
@@ -15,6 +18,7 @@ const baseFieldClassName =
 
 /** Labeled input that renders its own validation message and wires `aria-describedby`. */
 export function AuthField({ label, value, onValueChange, error, hint, ...inputProps }: AuthFieldProps) {
+  const { locale } = useI18n();
   const inputId = useId();
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
@@ -45,7 +49,7 @@ export function AuthField({ label, value, onValueChange, error, hint, ...inputPr
       ) : null}
       {error ? (
         <span id={errorId} className="mt-1 block text-xs font-medium text-red-600">
-          {error}
+          {localizeApiMessage(error, locale)}
         </span>
       ) : null}
     </div>

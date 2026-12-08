@@ -12,10 +12,10 @@ export const TOKEN_STORAGE_KEY = "trackflow.access_token";
 export const LOGIN_PATH = "/login";
 
 /**
- * The view a successful login lands on when no `next` path was requested.
- * Not `/`, which is the public corporate page and needs no session.
+ * The view a successful login lands on when no `next` path was requested. The
+ * login page sends staff to the candidate tracker instead (`STAFF_HOME_PATH`).
  */
-export const DEFAULT_AUTHENTICATED_PATH = "/candidates";
+export const DEFAULT_AUTHENTICATED_PATH = "/";
 
 /**
  * Fired when a protected call is rejected. `AuthProvider` listens for it and

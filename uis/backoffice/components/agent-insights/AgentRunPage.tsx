@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
@@ -23,9 +25,10 @@ function formatJson(value: unknown): string {
 /**
  * One agent run, step by step: every node it went through and every routing decision, in
  * order, with timings, inputs and outputs (`GET /agent/runs/{id}`). Opened from "View trace"
- * under an answer in the Support assistant, or from Agent insights.
+ * under an answer in Tracky (the support assistant), or from Agent insights.
  */
 export function AgentRunPage({ runId }: { runId: string }) {
+  const { t: i18n } = useI18n();
   const [run, setRun] = useState<AgentRunTrace | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,10 +50,10 @@ export function AgentRunPage({ runId }: { runId: string }) {
     <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 md:px-10">
       <div className="flex flex-wrap gap-4 text-sm font-semibold">
         <Link href={AGENT_INSIGHTS_PATH} className="text-[color:var(--brand-primary)] underline-offset-4 hover:underline">
-          &larr; Agent insights
+          ← {i18n.modules.agentInsights}
         </Link>
         <Link href="/knowledge" className="text-[color:var(--brand-primary)] underline-offset-4 hover:underline">
-          Support assistant
+          Tracky
         </Link>
       </div>
 
@@ -61,30 +64,30 @@ export function AgentRunPage({ runId }: { runId: string }) {
       ) : null}
       {!run && !error ? (
         <StateMessage tone="info" className="mt-5">
-          Loading the run…
+          {i18n.modules.loadingRun}
         </StateMessage>
       ) : null}
 
       {run ? (
         <div className="mt-5 space-y-6">
           <header className="border-b border-[color:var(--border-soft)] pb-5">
-            <p className="mb-2 text-sm font-medium text-slate-600">Agent run</p>
+            <p className="mb-2 text-sm font-medium text-slate-600">{i18n.modules.agentRun}</p>
             <h1 className="text-2xl font-semibold leading-tight text-[color:var(--foreground)]">{run.question}</h1>
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-4">
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">Outcome</dt>
+                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">{i18n.modules.outcome}</dt>
                 <dd className="mt-1 font-semibold">{run.outcome ? humanize(run.outcome) : humanize(run.status)}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">Sources consulted</dt>
-                <dd className="mt-1">{run.sources.length ? run.sources.map(humanize).join(", ") : "None"}</dd>
+                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">{i18n.modules.sourcesConsulted}</dt>
+                <dd className="mt-1">{run.sources.length ? run.sources.map(humanize).join(", ") : i18n.modules.none}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">Steps</dt>
+                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">{i18n.modules.steps}</dt>
                 <dd className="mt-1">{run.events.length}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">Run id</dt>
+                <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">{i18n.modules.runId}</dt>
                 <dd className="mt-1 break-all font-mono text-xs">{run.run_id}</dd>
               </div>
             </dl>
@@ -92,19 +95,19 @@ export function AgentRunPage({ runId }: { runId: string }) {
 
           {run.answer ? (
             <section className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">Answer</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">{i18n.modules.answer}</h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{run.answer}</p>
             </section>
           ) : null}
           {run.error_node ? (
             <StateMessage tone="error">
-              Failed at {humanize(run.error_node)}
+              {i18n.modules.failedAt} {humanize(run.error_node)}
               {run.error_type ? ` (${run.error_type})` : null}.
             </StateMessage>
           ) : null}
 
           <section className="rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-5">
-            <h2 className="text-lg font-semibold text-[color:var(--foreground)]">Steps, in order</h2>
+            <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{i18n.modules.stepsInOrder}</h2>
             <ol className="mt-3 space-y-2">
               {run.events.map((event) => (
                 <li key={`${event.attempt}-${event.seq}`} className="rounded-xl border border-[color:var(--border-soft)] p-3">
@@ -112,7 +115,7 @@ export function AgentRunPage({ runId }: { runId: string }) {
                     <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                       <span className="w-6 text-right font-mono text-xs text-slate-500">{event.seq}</span>
                       <span className="rounded-full border border-[color:var(--border-soft)] px-2 py-0.5 text-xs text-slate-600">
-                        {event.kind === "edge" ? "Decision" : "Step"}
+                        {event.kind === "edge" ? i18n.modules.decision : i18n.modules.step}
                       </span>
                       <span className="font-semibold">{humanize(event.name)}</span>
                       <span className={event.status === "failed" ? "text-red-700" : "text-slate-600"}>{humanize(event.status)}</span>
@@ -122,13 +125,13 @@ export function AgentRunPage({ runId }: { runId: string }) {
                     </summary>
                     <div className="mt-3 grid gap-3 md:grid-cols-2">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Input</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{i18n.modules.input}</p>
                         <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-[color:var(--background)] p-2 text-xs">
                           {formatJson(event.input)}
                         </pre>
                       </div>
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Output</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{i18n.modules.output}</p>
                         <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-[color:var(--background)] p-2 text-xs">
                           {formatJson(event.error_message ? { error: event.error_type, message: event.error_message } : event.output)}
                         </pre>

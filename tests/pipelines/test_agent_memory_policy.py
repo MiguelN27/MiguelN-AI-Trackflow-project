@@ -15,7 +15,7 @@ import pytest
 from services.agent.memory import policy
 from services.agent.memory.policy import MemoryDraft, check_draft, forbidden_reasons, redact
 
-BRIEFING = Path(__file__).resolve().parents[2] / "memory-briefing.md"
+BRIEFING = Path(__file__).resolve().parents[2] / "contexts" / "memory-briefing.md"
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
 
 

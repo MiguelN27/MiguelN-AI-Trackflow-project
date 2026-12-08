@@ -1,5 +1,8 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { useId, type InputHTMLAttributes } from "react";
 import { Icon } from "@/components/common/Icon";
 
@@ -15,6 +18,7 @@ const baseFieldClassName = "field w-full disabled:cursor-not-allowed";
 
 /** Labeled input that renders its own validation message and wires `aria-describedby`. */
 export function AuthField({ label, value, onValueChange, error, hint, ...inputProps }: AuthFieldProps) {
+  const { locale } = useI18n();
   const inputId = useId();
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
@@ -42,7 +46,7 @@ export function AuthField({ label, value, onValueChange, error, hint, ...inputPr
       {error ? (
         <span id={errorId} className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-red-700">
           <Icon name="alert" className="mt-px h-3.5 w-3.5 shrink-0" />
-          {error}
+          {localizeApiMessage(error, locale)}
         </span>
       ) : null}
     </div>

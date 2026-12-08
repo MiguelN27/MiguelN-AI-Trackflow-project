@@ -1,3 +1,6 @@
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime, formatCurrency } from "@/lib/i18n/format";
+import { messages } from "@/lib/i18n/messages";
 import {
   CURRENCY_BY_COUNTRY,
   SUPPLIER_CATEGORIES,
@@ -13,58 +16,37 @@ import {
   type SupplierStatus,
 } from "@/types/supplier";
 
-const CATEGORY_LABELS: Record<SupplierCategory, string> = {
-  carrier_last_mile: "Last-mile carrier",
-  carrier_international: "International carrier",
-  warehouse_supplies: "Warehouse supplies",
-  packaging_materials: "Packaging materials",
-  reverse_logistics: "Reverse logistics",
-  fleet_maintenance: "Fleet maintenance",
-  it_and_wms_software: "IT & WMS software",
-  cleaning_and_facilities: "Cleaning & facilities",
-};
-
-const STATUS_LABELS: Record<SupplierStatus, string> = {
-  active: "Active",
-  suspended: "Suspended",
-};
-
-export function formatCategoryLabel(category: SupplierCategory): string {
-  return CATEGORY_LABELS[category];
+export function formatCategoryLabel(category: SupplierCategory, locale: Locale = "en"): string {
+  return messages[locale].suppliers.categories[category];
 }
 
-export function formatCategoriesLabel(categories: SupplierCategory[]): string {
+export function formatCategoriesLabel(categories: SupplierCategory[], locale: Locale = "en"): string {
   if (categories.length === 0) {
     return "-";
   }
 
-  return categories.map(formatCategoryLabel).join(", ");
+  return categories.map((category) => formatCategoryLabel(category, locale)).join(", ");
 }
 
-export function formatStatusLabel(status: SupplierStatus): string {
-  return STATUS_LABELS[status];
+export function formatStatusLabel(status: SupplierStatus, locale: Locale = "en"): string {
+  return messages[locale].suppliers.statuses[status];
 }
 
-export function formatRate(rate: number, currency: SupplierCurrency): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(rate);
+export function formatRate(rate: number, currency: SupplierCurrency, locale: Locale = "en"): string {
+  return formatCurrency(locale, rate, currency, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export function formatRatePerShipment(supplier: Supplier): string {
-  return `${formatRate(supplier.rate_per_shipment, supplier.currency)} / shipment`;
+export function formatRatePerShipment(supplier: Supplier, locale: Locale = "en"): string {
+  return messages[locale].suppliers.ratePerShipment(formatRate(supplier.rate_per_shipment, supplier.currency, locale));
 }
 
-export function formatUpdatedAt(updatedAt: string): string {
+export function formatUpdatedAt(updatedAt: string, locale: Locale = "en"): string {
   const parsed = new Date(updatedAt);
   if (Number.isNaN(parsed.getTime())) {
     return updatedAt;
   }
 
-  return parsed.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  return formatDateTime(locale, parsed);
 }
 
 export function currencyForCountry(country: SupplierCountry): SupplierCurrency {

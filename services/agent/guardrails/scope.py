@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Final
 
 ROOT_DIR: Final = Path(__file__).resolve().parents[3]
-BRIEFING_PATH: Final = ROOT_DIR / "engineering-briefing.md"
+BRIEFING_PATH: Final = ROOT_DIR / "contexts" / "engineering-briefing.md"
 
-AGENT_NAME: Final = "TrackFlow's first-line CX agent"
+AGENT_NAME: Final = "Tracky, TrackFlow's first-line CX agent"
 CX_MANAGER: Final = "Valentina Cruz"
 
 # Section 2, "In-domain": answered with authority.

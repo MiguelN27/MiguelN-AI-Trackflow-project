@@ -1,5 +1,9 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -29,9 +33,6 @@ const RESET_FIELD_ALIASES: Readonly<Record<string, ResetPasswordField>> = {
   new_password: "newPassword",
 };
 
-const MISSING_TOKEN_MESSAGE =
-  "This page needs the link from your reset email. Open the email and follow the button there, or request a new link.";
-
 /**
  * Sets a new password from an emailed link.
  *
@@ -41,6 +42,7 @@ const MISSING_TOKEN_MESSAGE =
  * "link is missing" error at someone whose link is fine.
  */
 export default function ResetPasswordPage() {
+  const { locale, t: i18n } = useI18n();
   const router = useRouter();
   const search = useLocationSearch();
   const isReadingToken = search === null;
@@ -98,65 +100,65 @@ export default function ResetPasswordPage() {
     }
   }
 
-  const blockingMessage = rejectionMessage ?? (!isReadingToken && !token ? MISSING_TOKEN_MESSAGE : null);
+  const blockingMessage = rejectionMessage ?? (!isReadingToken && !token ? i18n.auth.resetMissing : null);
 
   return (
     <AuthCard
-      title="Set a new password"
-      subtitle="Choose a new password for your TrackFlow account."
+      title={i18n.auth.resetTitle}
+      subtitle={i18n.auth.resetSubtitle}
       footer={
         <>
-          Know your password?{" "}
+          {i18n.auth.knowPassword}{" "}
           <Link href={LOGIN_PATH} className="font-semibold text-[color:var(--brand-primary)] hover:underline">
-            Back to sign in
+            {i18n.auth.backSignIn}
           </Link>
         </>
       }
     >
       {isReadingToken ? (
         <StateMessage tone="info" className="mt-6">
-          Checking your reset link...
+          {i18n.auth.checkingReset}
         </StateMessage>
       ) : blockingMessage ? (
         <div className="mt-6 grid gap-4">
-          <StateMessage tone="error">{blockingMessage}</StateMessage>
+          <StateMessage tone="error">{localizeApiMessage(blockingMessage, locale)}</StateMessage>
           <Link
             href={FORGOT_PASSWORD_PATH}
             className="rounded-xl bg-[color:var(--brand-primary)] px-4 py-2.5 text-center text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)]"
           >
-            Request a new link
+            {i18n.auth.newLink}
           </Link>
         </div>
       ) : (
         <form className="mt-6 grid gap-4" onSubmit={handleSubmit} noValidate>
           <AuthField
-            label="New password"
+            label={i18n.auth.newPassword}
             type="password"
             autoComplete="new-password"
-            placeholder="At least 8 characters"
+            placeholder={i18n.auth.minimumPassword}
             value={values.newPassword}
             onValueChange={(newPassword) => updateValues({ newPassword })}
             error={errors.newPassword}
           />
 
           <AuthField
-            label="Confirm new password"
+            label={i18n.auth.confirmNew}
             type="password"
             autoComplete="new-password"
-            placeholder="Repeat the new password"
+            placeholder={i18n.auth.repeatNew}
             value={values.confirmPassword}
             onValueChange={(confirmPassword) => updateValues({ confirmPassword })}
             error={errors.confirmPassword}
           />
 
-          {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+          {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
 
           <button
             type="submit"
             disabled={isSubmitting}
             className="mt-2 rounded-xl bg-[color:var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? "Saving..." : "Set new password"}
+            {isSubmitting ? i18n.auth.saving : i18n.auth.setNew}
           </button>
         </form>
       )}

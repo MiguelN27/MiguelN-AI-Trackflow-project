@@ -20,6 +20,7 @@ export function barWidth(value: number, groupMax: number): string {
  * always written out, the bar hidden from assistive tech because it restates the number.
  */
 export function BarTable({ title, rows, unit }: { title: string; rows: BarRow[]; unit?: string }) {
+  const { format } = useI18n();
   const groupMax = Math.max(0, ...rows.map((row) => row.value));
 
   return (
@@ -37,8 +38,9 @@ export function BarTable({ title, rows, unit }: { title: string; rows: BarRow[];
                 row.value > 0 ? "text-[color:var(--foreground)]" : "text-slate-400"
               }`}
             >
-              {row.value.toLocaleString("en-US")}
-              {unit ? (unit === "%" ? "%" : ` ${unit}`) : null}
+              {unit === "%"
+                ? format.percent(row.value / 100, { maximumFractionDigits: 3 })
+                : `${format.number(row.value)}${unit ? ` ${unit}` : ""}`}
               {row.detail ? <span className="ml-1.5 font-normal text-slate-500">{row.detail}</span> : null}
             </dd>
             <div aria-hidden="true" className="col-span-2 h-2 overflow-hidden rounded-full bg-[color:var(--brand-primary)]/10">
@@ -53,3 +55,4 @@ export function BarTable({ title, rows, unit }: { title: string; rows: BarRow[];
     </section>
   );
 }
+import { useI18n } from "@/components/i18n/LocaleProvider";

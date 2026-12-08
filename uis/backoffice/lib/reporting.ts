@@ -14,6 +14,9 @@ import {
   requestAuthenticatedApi,
 } from "@/lib/api-client";
 import { describeError, type ErrorCopy } from "@/lib/friendly-error";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDate, formatDateTime, formatNumber, formatPercent } from "@/lib/i18n/format";
+import { en, messages } from "@/lib/i18n/messages";
 import type {
   PipelineRunStatus,
   ReportingWarehouse,
@@ -26,7 +29,7 @@ const WEEKLY_PERFORMANCE_API = "/reporting/weekly-warehouse-client-performance";
 const PIPELINE_STATUS_API = "/reporting/pipeline-runs/latest";
 const PIPELINE_RUNS_API = "/reporting/pipeline-runs";
 
-export const REPORT_TITLE = "Weekly Warehouse & Client Performance";
+export const REPORT_TITLE = en.reporting.title;
 
 export type KpiKey =
   | "inbound_units_count"
@@ -47,24 +50,22 @@ export const KPIS: readonly KpiDefinition[] = [
   {
     key: "inbound_units_count",
     name: "Inbound Volume",
-    measures: "How many units of each client's goods the warehouse received during the week.",
+    measures: en.reporting.measures.inbound_units_count,
   },
   {
     key: "outbound_orders_count",
     name: "Outbound Throughput",
-    measures: "How many orders the warehouse picked and dispatched for each client during the week.",
+    measures: en.reporting.measures.outbound_orders_count,
   },
   {
     key: "stockout_events_count",
     name: "Stockout Frequency",
-    measures:
-      "How many times during the week one of a client's products in the warehouse fell below its minimum stock level.",
+    measures: en.reporting.measures.stockout_events_count,
   },
   {
     key: "discrepancy_rate",
     name: "Discrepancy Rate",
-    measures:
-      "The share of the week's outbound orders linked to a detected inventory discrepancy: stock that did not match the count.",
+    measures: en.reporting.measures.discrepancy_rate,
   },
 ];
 
@@ -235,22 +236,25 @@ export function shiftWeek(weekStart: string, weeks: number): string {
   return new Date(utcDate(weekStart).getTime() + weeks * 7 * DAY_MS).toISOString().slice(0, 10);
 }
 
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
+const DAY_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
   timeZone: "UTC",
-});
+};
 
 /** "Monday, 12 October 2026 to Sunday, 18 October 2026": the days the week covers. */
-export function formatWeekPeriod(weekStart: string): string {
+export function formatWeekPeriod(weekStart: string, locale: Locale = "en"): string {
   const monday = utcDate(weekStart);
   const sunday = new Date(monday.getTime() + 6 * DAY_MS);
-  return `${DAY_FORMAT.format(monday)} to ${DAY_FORMAT.format(sunday)}`;
+  return messages[locale].reporting.period(
+    formatDate(locale, monday, DAY_FORMAT, "en-GB"),
+    formatDate(locale, sunday, DAY_FORMAT, "en-GB"),
+  );
 }
 
-const MOMENT_FORMAT = new Intl.DateTimeFormat("en-GB", {
+const MOMENT_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "long",
   day: "numeric",
   month: "long",
@@ -258,11 +262,11 @@ const MOMENT_FORMAT = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   timeZone: "UTC",
   timeZoneName: "short",
-});
+};
 
-export function formatUpdatedAt(timestamp: string): string | null {
+export function formatUpdatedAt(timestamp: string, locale: Locale = "en"): string | null {
   const moment = new Date(timestamp);
-  return Number.isFinite(moment.getTime()) ? MOMENT_FORMAT.format(moment) : null;
+  return Number.isFinite(moment.getTime()) ? formatDateTime(locale, moment, MOMENT_FORMAT, "en-GB") : null;
 }
 
 // --- Figures -----------------------------------------------------------------------
@@ -276,16 +280,13 @@ export function clientName(clientId: string): string {
     .join(" ");
 }
 
-const COUNT_FORMAT = new Intl.NumberFormat("en-US");
-const RATE_FORMAT = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
-
-export function formatCount(value: number): string {
-  return COUNT_FORMAT.format(value);
+export function formatCount(value: number, locale: Locale = "en"): string {
+  return formatNumber(locale, value);
 }
 
 /** The pipeline stores the rate as a fraction (0.375); people read a percentage (37.5%). */
-export function formatRate(rate: number): string {
-  return RATE_FORMAT.format(rate);
+export function formatRate(rate: number, locale: Locale = "en"): string {
+  return formatPercent(locale, rate, { maximumFractionDigits: 2 });
 }
 
 export type WeekTotals = {
@@ -312,28 +313,31 @@ export function weekTotals(entries: readonly WeeklyPerformanceEntry[]): WeekTota
 }
 
 /** The headline of one KPI for the whole week, written out. */
-export function formatKpiTotal(kpi: KpiKey, totals: WeekTotals): string {
+export function formatKpiTotal(kpi: KpiKey, totals: WeekTotals, locale: Locale = "en"): string {
+  const copy = messages[locale].reporting;
   switch (kpi) {
     case "inbound_units_count":
-      return `${formatCount(totals.inbound_units_count)} ${totals.inbound_units_count === 1 ? "unit" : "units"} received`;
+      return copy.received(formatCount(totals.inbound_units_count, locale), totals.inbound_units_count === 1);
     case "outbound_orders_count":
-      return `${formatCount(totals.outbound_orders_count)} ${totals.outbound_orders_count === 1 ? "order" : "orders"} dispatched`;
+      return copy.dispatched(formatCount(totals.outbound_orders_count, locale), totals.outbound_orders_count === 1);
     case "stockout_events_count":
-      return `${formatCount(totals.stockout_events_count)} ${totals.stockout_events_count === 1 ? "time" : "times"} below minimum stock`;
+      return copy.belowStock(formatCount(totals.stockout_events_count, locale), totals.stockout_events_count === 1);
     case "discrepancy_rate":
-      return `${formatRate(totals.discrepancy_rate)} of orders`;
+      return copy.rateTotal(formatRate(totals.discrepancy_rate, locale));
   }
 }
 
 /** One client's value of a KPI, written out (the rate with the counts behind it). */
-export function formatKpiValue(kpi: KpiKey, entry: WeeklyPerformanceEntry): string {
+export function formatKpiValue(kpi: KpiKey, entry: WeeklyPerformanceEntry, locale: Locale = "en"): string {
   if (kpi === "discrepancy_rate") {
     const orders = entry.outbound_orders_count;
+    const copy = messages[locale].reporting;
+    const rate = formatRate(entry.discrepancy_rate, locale);
     // BRIEFING: the rate is 0 when nothing was shipped; "0 of 0" would read as a glitch.
-    if (orders === 0) return `${formatRate(entry.discrepancy_rate)} (no orders dispatched)`;
-    return `${formatRate(entry.discrepancy_rate)} (${formatCount(entry.discrepancy_events_count)} of ${formatCount(orders)} ${orders === 1 ? "order" : "orders"})`;
+    if (orders === 0) return copy.rateEmpty(rate);
+    return copy.rateDetail(rate, formatCount(entry.discrepancy_events_count, locale), formatCount(orders, locale), orders === 1);
   }
-  return formatCount(entry[kpi]);
+  return formatCount(entry[kpi], locale);
 }
 
 /** The week has nothing to show for this KPI: no units, orders, crossings or discrepancies. */
@@ -341,12 +345,7 @@ export function kpiIsEmpty(kpi: KpiKey, totals: WeekTotals): boolean {
   return kpi === "discrepancy_rate" ? totals.discrepancy_events_count === 0 : totals[kpi] === 0;
 }
 
-export const EMPTY_KPI_NOTE: Record<KpiKey, string> = {
-  inbound_units_count: "No goods were received this week.",
-  outbound_orders_count: "No orders were dispatched this week.",
-  stockout_events_count: "No product fell below its minimum stock this week.",
-  discrepancy_rate: "No inventory discrepancy was detected this week.",
-};
+export const EMPTY_KPI_NOTE: Record<KpiKey, string> = en.reporting.emptyKpi;
 
 /** Entries grouped by warehouse, in the API's order (warehouse, then client). */
 export function byWarehouse(

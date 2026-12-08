@@ -22,6 +22,8 @@ the prompts only make it less likely that the model asks for what it cannot get.
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
+Language = Literal["en", "es"]
+
 Audience = Literal["staff", "customer"]
 
 STAFF: Final = "staff"
@@ -56,15 +58,22 @@ class Session:
 
     audience: Audience = "staff"
     email: str | None = None
+    language: Language = "en"
 
     @property
     def is_customer(self) -> bool:
         return self.audience == CUSTOMER
 
 
-def session_state(audience: Audience, owned_orders: list[str]) -> dict[str, Any]:
+def session_state(
+    audience: Audience, owned_orders: list[str], language: Language = "en"
+) -> dict[str, Any]:
     """The `session` state field: who is asking, and which orders are theirs."""
-    return {"audience": audience, "owned_orders": sorted(set(owned_orders))}
+    return {
+        "audience": audience,
+        "owned_orders": sorted(set(owned_orders)),
+        "language": language,
+    }
 
 
 def is_customer(state_session: dict[str, Any] | None) -> bool:

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import { ApiError } from "@/lib/api-client";
 import { INCIDENT_ERROR_COPY, describeError } from "@/lib/friendly-error";
 import { allowedTransitionsFrom, formatStatusLabel, isFinalStatus, isIncidentStatus } from "@/lib/incident";
@@ -38,6 +40,7 @@ export function IncidentStatusControl({
   onConfirmed,
   onRefresh,
 }: IncidentStatusControlProps) {
+  const { locale, t: i18n } = useI18n();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A 404 means the row is stale, so picking another status cannot help; the
@@ -49,8 +52,8 @@ export function IncidentStatusControl({
   if (isFinalStatus(incident.status)) {
     return (
       <div className="text-xs text-slate-500">
-        <span className="font-semibold">{formatStatusLabel(incident.status)}</span>
-        <p className="mt-0.5">Final state</p>
+        <span className="font-semibold">{formatStatusLabel(incident.status, locale)}</span>
+        <p className="mt-0.5">{i18n.modules.finalState}</p>
       </div>
     );
   }
@@ -76,7 +79,7 @@ export function IncidentStatusControl({
 
       const described = describeError(
         updateError,
-        `Could not move this incident to ${formatStatusLabel(nextStatus)}.`,
+        `Could not move this incident to ${formatStatusLabel(nextStatus, locale)}.`,
         INCIDENT_ERROR_COPY,
       );
       const notFound = updateError instanceof ApiError && updateError.status === 404;
@@ -90,7 +93,7 @@ export function IncidentStatusControl({
         setError(INCIDENT_ERROR_COPY.notFound ?? described.message);
       } else {
         const reason = described.fieldErrors.status ?? described.message;
-        setError(`${reason} Left as ${formatStatusLabel(previousStatus)}.`);
+        setError(`${reason} Left as ${formatStatusLabel(previousStatus, locale)}.`);
       }
     } finally {
       setIsSaving(false);
@@ -120,16 +123,16 @@ export function IncidentStatusControl({
         }`}
       >
         {/* The current status, so the select reads as the row's state and not as an empty command. */}
-        <option value={incident.status}>{formatStatusLabel(incident.status)}</option>
+        <option value={incident.status}>{formatStatusLabel(incident.status, locale)}</option>
         {transitions.map((status) => (
           <option key={status} value={status}>
-            Move to {formatStatusLabel(status)}
+            {i18n.modules.moveTo} {formatStatusLabel(status, locale)}
           </option>
         ))}
       </select>
 
       <span aria-live="polite" className="block">
-        {isSaving ? <span className="text-xs text-slate-500">Saving...</span> : null}
+        {isSaving ? <span className="text-xs text-slate-500">{i18n.modules.saving}</span> : null}
         {!isSaving && error ? <span className="text-xs font-semibold text-red-600">{error}</span> : null}
       </span>
 
@@ -139,7 +142,7 @@ export function IncidentStatusControl({
           onClick={onRefresh}
           className="self-start rounded-lg border border-red-300 bg-[color:var(--surface)] px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-100"
         >
-          Refresh list
+          {i18n.modules.refreshList}
         </button>
       ) : null}
     </div>

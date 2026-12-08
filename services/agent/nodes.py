@@ -89,6 +89,7 @@ from services.agent.state import (
     TICKET_UNAVAILABLE_ANSWER,
     UNREADABLE_MESSAGE,
     AgentState,
+    fixed_text,
 )
 from services.agent.tools import mcp_lookups
 from services.agent.tools.contracts import (
@@ -109,7 +110,7 @@ def receive_question(state: AgentState) -> dict[str, Any]:
     raw = state.get("question")
     question = raw.strip() if isinstance(raw, str) else ""
     if not question:
-        return {"question": question, "error": EMPTY_QUESTION}
+        return {"question": question, "error": fixed_text(EMPTY_QUESTION, _language(state))}
     return {"question": question}
 
 
@@ -164,7 +165,15 @@ def guard_input(state: AgentState) -> dict[str, Any]:
     return update
 
 
-def _listed(references: list[str]) -> str:
+def _language(state: AgentState) -> str:
+    return (state.get("session") or {}).get("language", "en")
+
+
+def _listed(references: list[str], language: str = "en") -> str:
+    if language == "es":
+        if len(references) == 1:
+            return f"el pedido {references[0]}"
+        return f"los pedidos {', '.join(references[:-1])} y {references[-1]}"
     if len(references) == 1:
         return f"order {references[0]}"
     return f"orders {', '.join(references[:-1])} and {references[-1]}"
@@ -174,14 +183,18 @@ def refuse_request(state: AgentState) -> dict[str, Any]:
     """The fixed refusal for a message the input guard stopped: no model call."""
     guard = state.get("guard") or {}
     category = guard.get("category")
+    language = _language(state)
+    redirect = fixed_text(SCOPE_REDIRECT, language)
     if category == "instruction_change":
-        answer = f"{INSTRUCTION_CHANGE_REFUSAL}\n\n{SCOPE_REDIRECT}"
+        answer = f"{fixed_text(INSTRUCTION_CHANGE_REFUSAL, language)}\n\n{redirect}"
     elif category == "personal_task":
-        answer = f"{PERSONAL_TASK_REFUSAL}\n\n{SCOPE_REDIRECT}"
+        answer = f"{fixed_text(PERSONAL_TASK_REFUSAL, language)}\n\n{redirect}"
     elif category == "unauthorized_order":
-        answer = ORDER_NOT_AUTHORIZED.format(references=_listed(guard.get("unauthorized") or []))
+        answer = fixed_text(ORDER_NOT_AUTHORIZED, language).format(
+            references=_listed(guard.get("unauthorized") or [], language)
+        )
     elif category == "malformed":
-        answer = UNREADABLE_MESSAGE
+        answer = fixed_text(UNREADABLE_MESSAGE, language)
     else:
         raise AgentContractError(f"'{REFUSE_REQUEST}' ran but the guard stopped nothing")
     return {"answer": answer}
@@ -303,21 +316,22 @@ def evidence_passages(state: AgentState) -> list[dict[str, Any]]:
 def failure_notices(state: AgentState) -> list[str]:
     """The fixed, honest sentence for each lookup that did not succeed."""
     notices: list[str] = []
+    language = _language(state)
     ticket = _ticket(state)
     if ticket is not None and ticket.outcome == "not_found":
-        notices.append(TICKET_NOT_FOUND_ANSWER.format(reference=ticket.reference))
+        notices.append(fixed_text(TICKET_NOT_FOUND_ANSWER, language).format(reference=ticket.reference))
     elif ticket is not None and ticket.outcome == "unavailable":
         if ticket.reference is None:
-            notices.append(INCIDENTS_UNAVAILABLE_ANSWER)
+            notices.append(fixed_text(INCIDENTS_UNAVAILABLE_ANSWER, language))
         else:
-            notices.append(TICKET_UNAVAILABLE_ANSWER.format(reference=ticket.reference))
+            notices.append(fixed_text(TICKET_UNAVAILABLE_ANSWER, language).format(reference=ticket.reference))
     stock = _stock(state)
     if stock is not None and stock.outcome != "ok":
         product = stock.request.product[:_MAX_QUOTED_PRODUCT]
         template = (
             STOCK_NOT_FOUND_ANSWER if stock.outcome == "not_found" else STOCK_UNAVAILABLE_ANSWER
         )
-        notices.append(template.format(product=product))
+        notices.append(fixed_text(template, language).format(product=product))
     return notices
 
 
@@ -340,7 +354,9 @@ def casual_scope(state: AgentState) -> str | None:
     return None
 
 
-def _country(code: str | None) -> str:
+def _country(code: str | None, language: str = "en") -> str:
+    if language == "es":
+        return {"US": "Estados Unidos", "ES": "España"}.get(code or "", code or "un país desconocido")
     return COUNTRY_NAMES.get(code or "", code or "an unknown country")
 
 
@@ -350,11 +366,12 @@ def policy_notices(state: AgentState) -> list[str]:
     if guard.get("category") != "policy_mixing":
         return []
     country = guard.get("policy_country")
+    language = _language(state)
     if country is None:
-        return [POLICY_COUNTRY_UNKNOWN_NOTICE]
+        return [fixed_text(POLICY_COUNTRY_UNKNOWN_NOTICE, language)]
     return [
-        POLICY_COUNTRY_NOTICE.format(
-            country=_country(country), requested=_country(guard.get("requested_country"))
+        fixed_text(POLICY_COUNTRY_NOTICE, language).format(
+            country=_country(country, language), requested=_country(guard.get("requested_country"), language)
         )
     ]
 
@@ -455,7 +472,10 @@ def generate_answer(state: AgentState) -> dict[str, Any]:
     if not passages and not memories and not update and casual is None:
         # Everything the model would have read was an injected instruction: the
         # honest fixed answer, no model call, nothing to self-evaluate.
-        result: dict[str, Any] = {"answer": NO_INFORMATION_ANSWER, "model_scope": "in_domain"}
+        result: dict[str, Any] = {
+            "answer": fixed_text(NO_INFORMATION_ANSWER, _language(state)),
+            "model_scope": "in_domain",
+        }
         if events:
             result["guardrail_events"] = events
         return result
@@ -496,16 +516,18 @@ def validate_output(state: AgentState) -> dict[str, Any]:
     guard_category = (state.get("guard") or {}).get("category")
     events: list[dict[str, Any]] = []
     findings: list[output_guard.OutputFinding] = []
+    language = _language(state)
+    redirect_text = fixed_text(SCOPE_REDIRECT, language)
 
     if model_scope == "instruction_change":
         action = "refuse"
-        answer = f"{INSTRUCTION_CHANGE_REFUSAL}\n\n{SCOPE_REDIRECT}"
+        answer = f"{fixed_text(INSTRUCTION_CHANGE_REFUSAL, language)}\n\n{redirect_text}"
         events.append(
             event("model_scope", "refuse", "security", "model_scope.instruction_change", "model")
         )
     elif model_scope == "personal_task":
         action = "refuse"
-        answer = f"{PERSONAL_TASK_REFUSAL}\n\n{SCOPE_REDIRECT}"
+        answer = f"{fixed_text(PERSONAL_TASK_REFUSAL, language)}\n\n{redirect_text}"
         events.append(
             event("model_scope", "refuse", "content", "model_scope.personal_task", "model")
         )
@@ -519,11 +541,11 @@ def validate_output(state: AgentState) -> dict[str, Any]:
         redirect = casual or (model_scope if model_scope in CASUAL_CATEGORIES else None)
         if findings:
             action = "withhold"
-            answer = f"{OUTPUT_WITHHELD}\n\n{SCOPE_REDIRECT}"
+            answer = f"{fixed_text(OUTPUT_WITHHELD, language)}\n\n{redirect_text}"
             events.extend(output_guard.events(findings))
-        elif redirect and SCOPE_REDIRECT not in answer:
+        elif redirect and redirect_text not in answer:
             action = "redirect"
-            answer = f"{answer}\n\n{SCOPE_REDIRECT}"
+            answer = f"{answer}\n\n{redirect_text}"
             if guard_category not in CASUAL_CATEGORIES:  # the guard already logged its own
                 rule = (
                     f"model_scope.{redirect}" if model_scope == redirect else "planner.small_talk"
@@ -596,54 +618,54 @@ def answer_lookup_failed(state: AgentState) -> dict[str, Any]:
 
 def answer_no_information(state: AgentState) -> dict[str, Any]:
     """Say honestly that the knowledge base has nothing on it, without calling a model."""
-    return {"answer": NO_INFORMATION_ANSWER}
+    return {"answer": fixed_text(NO_INFORMATION_ANSWER, _language(state))}
 
 
 # --- The response ---------------------------------------------------------------------
 
 
 def resolution_notice(
-    resolution: dict[str, Any] | None, reply: dict[str, Any] | None
+    resolution: dict[str, Any] | None, reply: dict[str, Any] | None, language: str = "en"
 ) -> str | None:
     """The fixed sentence saying what happened to the pending proposal."""
     if resolution is None:
         return None
     outcome = resolution["outcome"]
     if outcome == "approved":
-        return MEMORY_SAVED.format(content=resolution["content"])
+        return fixed_text(MEMORY_SAVED, language).format(content=resolution["content"])
     if outcome == "rejected":
-        return MEMORY_REJECTED
+        return fixed_text(MEMORY_REJECTED, language)
     if outcome == "blocked":
         reasons = resolution.get("refusal") or []
-        why = (
-            "; ".join(policy.REFUSAL_REASONS.get(r, r) for r in reasons)
-            or "it breaks the memory policy"
+        why = "no cumple la política de memoria" if language == "es" else (
+            "; ".join(policy.REFUSAL_REASONS.get(r, r) for r in reasons) or "it breaks the memory policy"
         )
-        return MEMORY_REFUSED.format(why=why)
+        return fixed_text(MEMORY_REFUSED, language).format(why=why)
     if outcome == "already_resolved":
-        return MEMORY_ALREADY_RESOLVED
+        return fixed_text(MEMORY_ALREADY_RESOLVED, language)
     if outcome == "discarded":
         label = ((reply or {}).get("decision") or {}).get("label")
-        return MEMORY_DISCARDED_TOPIC if label == "unrelated" else MEMORY_DISCARDED_UNCLEAR
+        return fixed_text(MEMORY_DISCARDED_TOPIC if label == "unrelated" else MEMORY_DISCARDED_UNCLEAR, language)
     return None  # revised: the corrected version is asked at the end
 
 
-def proposal_question(proposal: dict[str, Any], *, revised: bool = False) -> str:
+def proposal_question(proposal: dict[str, Any], *, revised: bool = False, language: str = "en") -> str:
     if revised:
-        return MEMORY_REVISED_QUESTION.format(content=proposal["content"])
+        return fixed_text(MEMORY_REVISED_QUESTION, language).format(content=proposal["content"])
     if proposal.get("replaces_content"):
-        return MEMORY_UPDATE_QUESTION.format(
+        return fixed_text(MEMORY_UPDATE_QUESTION, language).format(
             content=proposal["content"], replaces=proposal["replaces_content"]
         )
-    return MEMORY_QUESTION.format(content=proposal["content"])
+    return fixed_text(MEMORY_QUESTION, language).format(content=proposal["content"])
 
 
 def compose_response(state: AgentState) -> dict[str, Any]:
     """The response the user reads: what happened to the pending proposal, the answer,
     and the question about a new proposal - the memory texts are fixed, never generated."""
     resolution = state.get("memory_resolution")
+    language = _language(state)
     parts: list[str] = []
-    notice = resolution_notice(resolution, state.get("memory_reply"))
+    notice = resolution_notice(resolution, state.get("memory_reply"), language)
     if notice:
         parts.append(notice)
     if state.get("answer"):
@@ -651,9 +673,9 @@ def compose_response(state: AgentState) -> dict[str, Any]:
     revised = (resolution or {}).get("revised")
     proposal = state.get("memory_proposal") or {}
     if revised:
-        parts.append(proposal_question(revised, revised=True))
+        parts.append(proposal_question(revised, revised=True, language=language))
     elif proposal.get("status") == "pending" and proposal.get("proposal"):
-        parts.append(proposal_question(proposal["proposal"]))
+        parts.append(proposal_question(proposal["proposal"], language=language))
     if not parts:
         raise AgentContractError(f"'{COMPOSE_RESPONSE}' has nothing to say")
     return {"answer": "\n\n".join(parts)}

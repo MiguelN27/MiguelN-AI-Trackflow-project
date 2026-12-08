@@ -5,7 +5,7 @@
 
 _Base template for transversal projects in the AI Engineering Career Program — 4Geeks Academy._
 
-> _Instrucciones disponibles en español en [README.es.md](./README.es.md)._
+> _Instrucciones disponibles en español en [README.es.md](./contexts/README.es.md)._
 
 ---
 
@@ -120,7 +120,7 @@ The embeddings and generation models are configured in `.env` (see `.env.example
 
 ## AI security: where a language model receives external input
 
-_Mapped on 2026-11-30 as the first step of the NIST audit (ticket: `lead-instr.png` and `stages-todo.png`; briefing: [AI-integration-secure-practices.md](./AI-integration-secure-practices.md)), and updated the same day after the fixes. The findings, the six NIST functions and the roadmap are in the [NIST AI-security report](./docs/security/nist-ai-report.md); every stored text a model reads back is in [indirect prompt injection](./docs/security/indirect-prompt-injection.md)._
+_Mapped on 2026-11-30 as the first step of the NIST audit (ticket: `lead-instr.png` and `stages-todo.png`; briefing: [AI-integration-secure-practices.md](./contexts/AI-integration-secure-practices.md)), and updated the same day after the fixes. The findings, the six NIST functions and the roadmap are in the [NIST AI-security report](./docs/security/nist-ai-report.md); every stored text a model reads back is in [indirect prompt injection](./docs/security/indirect-prompt-injection.md)._
 
 This section lists every place in the code that calls a language model, and every text from outside that call that reaches it. Such text can try to change what the model does (prompt injection). It also leaves TrackFlow: every call below goes to a third party, the 4Geeks LiteLLM gateway (`LLM_BASE_URL`), with the same `LLM_API_KEY`.
 

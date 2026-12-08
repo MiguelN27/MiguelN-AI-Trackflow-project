@@ -1,5 +1,9 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthField } from "@/components/auth/AuthField";
@@ -34,6 +38,7 @@ const CHANGE_FIELD_ALIASES: Readonly<Record<string, ChangePasswordField>> = {
  * checked here, before any request is made.
  */
 export default function ChangePasswordPage() {
+  const { locale, t: i18n } = useI18n();
   const [values, setValues] = useState<ChangePasswordFormValues>(emptyChangePasswordFormValues());
   const [errors, setErrors] = useState<FieldErrors<ChangePasswordField>>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -77,61 +82,60 @@ export default function ChangePasswordPage() {
 
   return (
     <main>
-      <PageBoard title="Change password">
-        Confirm your current password, then choose a new one. You stay signed in on this device
-        afterwards.
+      <PageBoard title={i18n.auth.changePassword}>
+        {i18n.auth.changeSubtitle}
       </PageBoard>
 
       <div className="mx-auto flex w-full max-w-3xl flex-col px-6 py-8 md:px-10 md:py-10">
       <section className="panel p-6 md:p-8">
         <form className="grid gap-4" onSubmit={handleSubmit} noValidate>
           <AuthField
-            label="Current password"
+            label={i18n.auth.currentPassword}
             type="password"
             autoComplete="current-password"
-            placeholder="Your current password"
+            placeholder={i18n.auth.yourCurrentPassword}
             value={values.currentPassword}
             onValueChange={(currentPassword) => updateValues({ currentPassword })}
             error={errors.currentPassword}
           />
 
           <AuthField
-            label="New password"
+            label={i18n.auth.newPassword}
             type="password"
             autoComplete="new-password"
-            placeholder="At least 8 characters"
+            placeholder={i18n.auth.minimumPassword}
             value={values.newPassword}
             onValueChange={(newPassword) => updateValues({ newPassword })}
             error={errors.newPassword}
           />
 
           <AuthField
-            label="Confirm new password"
+            label={i18n.auth.confirmNew}
             type="password"
             autoComplete="new-password"
-            placeholder="Repeat the new password"
+            placeholder={i18n.auth.repeatNew}
             value={values.confirmPassword}
             onValueChange={(confirmPassword) => updateValues({ confirmPassword })}
             error={errors.confirmPassword}
           />
 
           <p className="text-xs text-[color:var(--ink-muted)]">
-            Changing your password also cancels any reset links you have requested.
+            {i18n.auth.cancelResetLinks}
           </p>
 
-          {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+          {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
           {successMessage ? <StateMessage tone="success">{successMessage}</StateMessage> : null}
 
           <div className="flex items-center justify-between gap-4">
             <Link href="/account/profile" className="text-link text-sm">
-              Back to profile
+              {i18n.auth.backProfile}
             </Link>
             <button
               type="submit"
               disabled={isSaving}
               className="btn-primary min-h-11"
             >
-              {isSaving ? "Saving..." : "Update password"}
+              {isSaving ? i18n.auth.saving : i18n.auth.updatePassword}
             </button>
           </div>
         </form>

@@ -120,6 +120,6 @@ it.each(["", "0", "-1", "1.5", "2147483648", "Infinity", "abc"])("rejects invali
   expect(quantityError(value)).not.toBeNull();
 });
 it.each(["1", "10", "2147483647"])("accepts quantity %s", (value) => expect(quantityError(value)).toBeNull());
-it.each([[0, "Out of stock"], [1, "Low stock"], [9, "Low stock"], [10, "Healthy stock"]])(
+it.each([[0, "out"], [1, "low"], [9, "low"], [10, "healthy"]])(
   "classifies %i units as %s", (stock, label) => expect(stockLevel(Number(stock))).toBe(label),
 );

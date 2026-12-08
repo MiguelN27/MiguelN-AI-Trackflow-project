@@ -478,3 +478,9 @@ it("says where each section's approval stands, and labels Part 3's stages by rou
   expect(stageLabel("compose_final_document")).toBe("Compose the final document");
   expect(Object.keys(TRIGGER_LABELS).sort()).toEqual(["currency-mismatch", "returns-sla-breach", "volume-vs-capacity"]);
 });
+
+it("names the Spanish approval stage and preserves the owner and round", () => {
+  expect(approvalLine(draftedSection(), "es")).toBe("Pendiente de Sofía Ramos (ronda 1)");
+  expect(stageLabel("open_review:reverse#2", "es")).toBe("Solicita la revisión: Logística inversa (ronda 2)");
+  expect(approvalSummary(inApproval(), "es")).toMatch(/0 de 2 departamentos/);
+});

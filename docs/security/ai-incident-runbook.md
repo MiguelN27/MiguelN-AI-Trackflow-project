@@ -1,6 +1,6 @@
 # AI incident runbook: respond and recover
 
-_NIST audit, 2026-11-30: the Respond and Recover functions. Briefing: [AI-integration-secure-practices.md](../../AI-integration-secure-practices.md) §2 (GDPR and CCPA/CPRA). The components and their owners are in the [AI systems inventory](ai-inventory.md)._
+_NIST audit, 2026-11-30: the Respond and Recover functions. Briefing: [AI-integration-secure-practices.md](../../contexts/AI-integration-secure-practices.md) §2 (GDPR and CCPA/CPRA). The components and their owners are in the [AI systems inventory](ai-inventory.md)._
 
 Use this runbook when an AI component may have:
 - shown data to someone who must not see it;

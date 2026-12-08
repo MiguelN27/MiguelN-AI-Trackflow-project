@@ -1,16 +1,20 @@
 "use client";
 
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime as localDateTime } from "@/lib/i18n/format";
+
+import { rfpLabel } from "@/lib/rfp";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { type ChangeEvent, type DragEvent, useEffect, useId, useMemo, useState } from "react";
 import { StateMessage } from "@/components/common/StateMessage";
 import { useRfpLive } from "@/components/rfp/RfpLiveContext";
 import { RfpStatusBadge } from "@/components/rfp/RfpStatusBadge";
 import {
-  COUNTRY_NAMES,
-  DEPARTMENT_NAMES,
   MAX_UPLOAD_MB,
   RFP_PATH,
-  STAFF_ONLY_MESSAGE,
   checkPdf,
   describeRfpError,
   isAnalyzing,
@@ -31,13 +35,13 @@ type UploadResult =
 const secondaryButtonClass =
   "inline-flex min-h-10 items-center rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] px-4 py-2 text-sm font-semibold text-[color:var(--brand-primary)] transition hover:border-[color:var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-offset-2";
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDate(value: string, locale: Locale): string {
+  return localDateTime(locale, value, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(value));
+  });
 }
 
 /**
@@ -51,6 +55,7 @@ function formatDate(value: string): string {
  * worked on, to follow its progress (`listPollDelay`).
  */
 export function RfpIntakePage() {
+  const { locale, t: i18n, format } = useI18n();
   const { live, snapshotEpoch, noteOwnUpload, markAllSeen } = useRfpLive();
   const [snapshot, setSnapshot] = useState<RfpTicketSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -136,22 +141,20 @@ export function RfpIntakePage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 md:px-10">
       <header className="mb-6 border-b border-[color:var(--border-soft)] pb-5">
-        <p className="mb-2 text-sm font-medium text-slate-600">Commercial team</p>
-        <h1 className="text-2xl font-semibold leading-tight">RFP intake</h1>
+        <p className="mb-2 text-sm font-medium text-slate-600">{i18n.modules.commercialTeam}</p>
+        <h1 className="text-2xl font-semibold leading-tight">{i18n.modules.rfpIntake}</h1>
         <p className="mt-2 max-w-3xl text-sm text-slate-600">
-          Upload each request for proposal as a PDF. TrackFlow checks that it really is an RFP, reads the
-          client&apos;s details and tells you what to ask Warehouse, Last Mile and Reverse Logistics, so you
-          don&apos;t have to read the whole document first.
+          {i18n.rfp.intakeIntro}
         </p>
       </header>
 
       {staffOnly ? (
-        <StateMessage tone="error">{STAFF_ONLY_MESSAGE}</StateMessage>
+        <StateMessage tone="error">{i18n.rfp.intakeStaff}</StateMessage>
       ) : (
         <>
           <section aria-labelledby="upload-heading">
             <h2 id="upload-heading" className="sr-only">
-              Upload RFPs
+              {i18n.modules.uploadRfPs}
             </h2>
             <div
               onDragOver={(event) => {
@@ -167,11 +170,10 @@ export function RfpIntakePage() {
               }`}
             >
               <label htmlFor={inputId} className="block text-base font-semibold">
-                Drop RFP PDFs here, or choose files
+                {i18n.modules.dropRfp}
               </label>
               <p id={hintId} className="mt-1 text-sm text-slate-600">
-                One ticket per PDF, up to {MAX_UPLOAD_MB} MB each. The analysis runs in the background and
-                usually takes under a minute.
+                {i18n.rfp.uploadHint(MAX_UPLOAD_MB)}
               </p>
               <input
                 id={inputId}
@@ -186,16 +188,16 @@ export function RfpIntakePage() {
               <div aria-live="polite" className="mt-4 space-y-2">
                 {uploading ? (
                   <StateMessage tone="info">
-                    Uploading <span className="font-semibold">{uploading}</span>…
+                    {i18n.modules.uploading} <span className="font-semibold">{uploading}</span>…
                   </StateMessage>
                 ) : null}
                 {!uploading
                   ? results.map((result, index) =>
                       result.state === "accepted" ? (
                         <StateMessage tone="success" key={`${result.name}-${index}`}>
-                          <span className="font-semibold">{result.name}</span> was accepted and is being analysed.{" "}
+                          {i18n.rfp.uploadAccepted(result.name)}{" "}
                           <Link href={`${RFP_PATH}/${result.ticketId}`} className="font-semibold underline">
-                            Open its ticket
+                            {i18n.modules.openTicket}
                           </Link>
                         </StateMessage>
                       ) : (
@@ -212,14 +214,14 @@ export function RfpIntakePage() {
           <section aria-labelledby="tickets-heading" className="mt-10">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
               <h2 id="tickets-heading" className="text-lg font-semibold">
-                Tickets
+                {i18n.modules.tickets}
               </h2>
               <p className="text-sm text-slate-600" role="status">
                 {tickets
-                  ? `${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}, newest first`
+                  ? i18n.rfp.ticketCount(tickets.length, format.number(tickets.length))
                   : listError
-                    ? "Tickets unavailable"
-                    : "Loading tickets…"}
+                    ? i18n.modules.ticketsUnavailable
+                    : i18n.modules.loadingTickets}
               </p>
             </div>
 
@@ -229,7 +231,7 @@ export function RfpIntakePage() {
                   {listError}
                   <div className="mt-3">
                     <button type="button" className={secondaryButtonClass} onClick={() => setRefresh((v) => v + 1)}>
-                      Try again
+                      {i18n.modules.retryAgain}
                     </button>
                   </div>
                 </StateMessage>
@@ -237,13 +239,13 @@ export function RfpIntakePage() {
             ) : null}
 
             {tickets?.length === 0 ? (
-              <StateMessage tone="info">No RFPs yet. Upload the first one above.</StateMessage>
+              <StateMessage tone="info">{i18n.modules.noRfps}</StateMessage>
             ) : null}
 
             {tickets && tickets.length > 0 ? (
               <div className="overflow-x-auto border-y border-[color:var(--border-soft)] bg-[color:var(--surface)]">
                 <table className="block w-full text-left text-sm sm:table sm:min-w-[760px]">
-                  <caption className="sr-only">RFP tickets, newest first</caption>
+                  <caption className="sr-only">{i18n.modules.rfpNewest}</caption>
                   <thead className="hidden border-b border-[color:var(--border-soft)] bg-slate-50 text-slate-600 sm:table-header-group">
                     <tr>
                       {["Document", "Client", "Status", "Departments", "Uploaded"].map((label) => (
@@ -279,37 +281,37 @@ export function RfpIntakePage() {
                           </Link>
                           {isNew ? (
                             <span className="ml-2 inline-flex items-center rounded-full bg-[color:var(--brand-accent)] px-2 py-0.5 align-middle text-[0.7rem] font-bold uppercase tracking-wide text-[color:var(--on-accent)]">
-                              New
+                              {i18n.modules.newLabel}
                             </span>
                           ) : null}
                         </th>
                         <td className="min-w-0 sm:px-3 sm:py-4">
-                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">Client</span>
-                          {ticket.client_name ?? <span className="text-slate-500">Not known yet</span>}
+                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">{i18n.modules.client}</span>
+                          {ticket.client_name ?? <span className="text-slate-500">{i18n.modules.notKnown}</span>}
                           {ticket.client_country ? (
                             <span className="block text-xs text-slate-600">
-                              {COUNTRY_NAMES[ticket.client_country] ?? ticket.client_country}
+                              {rfpLabel("countries", ticket.client_country, locale)}
                             </span>
                           ) : null}
                         </td>
                         <td className="min-w-0 sm:px-3 sm:py-4">
-                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">Status</span>
+                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">{i18n.modules.status}</span>
                           <RfpStatusBadge status={ticket.status} />
                           {isWorking(ticket.status) || ticket.status === "waiting_for_approval" ? (
-                            <span className="mt-1 block text-xs text-slate-600">{stageLabel(ticket.current_stage)}</span>
+                            <span className="mt-1 block text-xs text-slate-600">{stageLabel(ticket.current_stage, locale)}</span>
                           ) : null}
                         </td>
                         <td className="min-w-0 sm:px-3 sm:py-4">
-                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">Departments</span>
+                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">{i18n.modules.departments}</span>
                           {ticket.departments_needed.length > 0 ? (
-                            ticket.departments_needed.map((id) => DEPARTMENT_NAMES[id] ?? id).join(", ")
+                            ticket.departments_needed.map((id) => rfpLabel("departments", id, locale)).join(", ")
                           ) : (
-                            <span className="text-slate-500">{isAnalyzing(ticket.status) ? "Not decided yet" : "None"}</span>
+                            <span className="text-slate-500">{isAnalyzing(ticket.status) ? i18n.modules.notDecided : i18n.modules.none}</span>
                           )}
                         </td>
                         <td className="min-w-0 sm:px-3 sm:py-4">
-                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">Uploaded</span>
-                          <time dateTime={ticket.created_at}>{formatDate(ticket.created_at)}</time>
+                          <span className="mb-1 block text-xs text-slate-600 sm:hidden">{i18n.modules.uploaded}</span>
+                          <time dateTime={ticket.created_at}>{formatDate(ticket.created_at, locale)}</time>
                         </td>
                       </tr>
                       );

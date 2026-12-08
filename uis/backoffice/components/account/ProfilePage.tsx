@@ -1,5 +1,9 @@
 "use client";
 
+import { localizeApiMessage } from "@/lib/i18n/api-messages";
+
+import { useI18n } from "@/components/i18n/LocaleProvider";
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthField } from "@/components/auth/AuthField";
@@ -13,6 +17,7 @@ const PROFILE_FIELDS: readonly ProfileField[] = ["name", "phone", "address"];
 
 /** Read-only account facts come from `GET /auth/me`; edits go to `PUT /profiles/me`. */
 export default function ProfilePage() {
+  const { locale, t: i18n } = useI18n();
   const { user, applyProfile } = useSession();
   const [values, setValues] = useState<ProfileFormValues>(profileFormValuesFrom(user?.profile ?? null));
   const [errors, setErrors] = useState<FieldErrors<ProfileField>>({});
@@ -56,24 +61,23 @@ export default function ProfilePage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col px-6 py-10 md:px-10 md:py-14">
       <header>
-        <p className="font-mono text-xs uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">Account</p>
-        <h1 className="mt-3 text-3xl font-semibold text-[color:var(--foreground)] md:text-4xl">Your profile</h1>
+        <p className="font-mono text-xs uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">{i18n.auth.account}</p>
+        <h1 className="mt-3 text-3xl font-semibold text-[color:var(--foreground)] md:text-4xl">{i18n.auth.yourProfile}</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Your email and role identify the account and cannot be changed here. Name and contact details are stored on
-          your profile.
+          {i18n.auth.profileRules}
         </p>
       </header>
 
       <section className="mt-8 rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)]/90 p-6 shadow-[0_24px_90px_rgba(37,99,235,0.1)] backdrop-blur md:p-8">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Account</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{i18n.auth.account}</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">Email</dt>
+            <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">{i18n.auth.email}</dt>
             <dd className="mt-1 font-mono text-sm text-[color:var(--foreground)]">{user?.email ?? "-"}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">Role</dt>
-            <dd className="mt-1 text-sm capitalize text-[color:var(--foreground)]">{user?.role ?? "-"}</dd>
+            <dt className="text-xs uppercase tracking-[0.14em] text-slate-500">{i18n.auth.role}</dt>
+            <dd className="mt-1 text-sm capitalize text-[color:var(--foreground)]">{user ? i18n.auth.roles[user.role] : "-"}</dd>
           </div>
         </dl>
 
@@ -82,18 +86,18 @@ export default function ProfilePage() {
             href="/account/change-password"
             className="font-semibold text-[color:var(--brand-primary)] hover:underline"
           >
-            Change password
+            {i18n.auth.changePassword}
           </Link>
         </p>
       </section>
 
       <section className="mt-6 rounded-3xl border border-[color:var(--border-soft)] bg-[color:var(--surface)]/90 p-6 shadow-[0_24px_90px_rgba(37,99,235,0.1)] backdrop-blur md:p-8">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Profile</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{i18n.auth.profile}</h2>
 
         {profileId ? (
           <form className="mt-4 grid gap-4" onSubmit={handleSubmit} noValidate>
             <AuthField
-              label="Full name"
+              label={i18n.auth.fullName}
               autoComplete="name"
               placeholder="Ana Whitfield"
               value={values.name}
@@ -102,7 +106,7 @@ export default function ProfilePage() {
             />
 
             <AuthField
-              label="Phone"
+              label={i18n.auth.phone}
               type="tel"
               autoComplete="tel"
               placeholder="+34 600 000 000"
@@ -112,7 +116,7 @@ export default function ProfilePage() {
             />
 
             <AuthField
-              label="Address"
+              label={i18n.auth.address}
               autoComplete="street-address"
               placeholder="Calle Ejemplo 1, Zaragoza"
               value={values.address}
@@ -120,9 +124,9 @@ export default function ProfilePage() {
               error={errors.address}
             />
 
-            <p className="text-xs text-slate-500">Clearing a field removes it from your profile.</p>
+            <p className="text-xs text-slate-500">{i18n.auth.clearField}</p>
 
-            {errors.form ? <StateMessage tone="error">{errors.form}</StateMessage> : null}
+            {errors.form ? <StateMessage tone="error">{localizeApiMessage(errors.form, locale)}</StateMessage> : null}
             {successMessage ? <StateMessage tone="success">{successMessage}</StateMessage> : null}
 
             <div className="flex justify-end">
@@ -131,14 +135,13 @@ export default function ProfilePage() {
                 disabled={isSaving}
                 className="rounded-xl bg-[color:var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[color:var(--on-brand)] transition hover:bg-[color:var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSaving ? "Saving..." : "Save changes"}
+                {isSaving ? i18n.auth.saving : i18n.auth.save}
               </button>
             </div>
           </form>
         ) : (
           <StateMessage tone="info" className="mt-4">
-            No profile is linked to this account, so there is nothing to edit yet. Contact TrackFlow Tech
-            and they can link one for you.
+            {i18n.auth.noProfile}
           </StateMessage>
         )}
       </section>

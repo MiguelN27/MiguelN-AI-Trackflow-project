@@ -32,7 +32,7 @@ from services.agent.chat.models import (
 )
 from services.knowledge.models import MAX_QUESTION_LENGTH
 
-BRIEFING = Path(__file__).resolve().parents[1] / "real-time-communication-context.md"
+BRIEFING = Path(__file__).resolve().parents[1] / "contexts" / "real-time-communication-context.md"
 SESSION = "6f1c2a9e-1d6b-4b4e-9a64-3f9e8c1b2d70"
 
 
@@ -223,6 +223,18 @@ def test_a_user_message_is_stripped():
     )
     assert isinstance(parsed, UserMessageFrame)
     assert parsed.data.text == "Hi"
+    assert parsed.data.language == "en"
+
+
+@pytest.mark.parametrize(
+    ("event", "field"),
+    [("user_message", "text"), ("interrupt_requested", "new_input")],
+)
+def test_chat_input_accepts_a_locale_on_each_turn(event, field):
+    frame = {"event": event, "data": {"session_id": SESSION, field: "Hola", "language": "es"}}
+    parsed = parse_inbound(json.dumps(frame))
+    assert isinstance(parsed, (UserMessageFrame, InterruptRequestedFrame))
+    assert parsed.data.language == "es"
 
 
 def test_an_interrupt_may_come_without_a_new_input():
