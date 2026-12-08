@@ -174,8 +174,9 @@ export function websiteUrl(configured: string | undefined): string {
 }
 
 /**
- * Where the account menu's "Main website" item leads. The literal `process.env` reference
- * is what Next.js inlines at build time, so the value is fixed when the app is built.
+ * Where the header's company logo and the account menu's "Main website" item lead. The
+ * literal `process.env` reference is what Next.js inlines at build time, so the value is
+ * fixed when the app is built.
  */
 export const WEBSITE_URL = websiteUrl(process.env.NEXT_PUBLIC_WEBSITE_URL);
 

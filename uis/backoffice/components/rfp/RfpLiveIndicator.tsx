@@ -65,9 +65,11 @@ export function RfpLiveIndicator() {
 
   return (
     <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-      <span className="flex items-center gap-1.5" aria-hidden="true">
+      {/* Below `sm` the header has room for the dot only; the label stays as its tooltip, and
+          screen readers get the announcement below either way. */}
+      <span className="flex items-center gap-1.5" aria-hidden="true" title={display.label}>
         <span className={`h-2 w-2 shrink-0 rounded-full ${display.dot}`} />
-        <span className="whitespace-nowrap">{display.label}</span>
+        <span className="hidden whitespace-nowrap sm:inline">{display.label}</span>
       </span>
       <span className="sr-only" role="status" aria-live="polite">
         {display.announcement}

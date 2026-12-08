@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -41,6 +42,42 @@ type BackofficeNavShellProps = {
 const ACCOUNT_MENU = "account";
 const MOBILE_MENU = "mobile";
 
+/**
+ * The website's logo (`uis/website/public/trackflow-logo.png`), cut to the square its header
+ * shows and sized for 40 px at 3x: 12 KB instead of the 372 KB original.
+ */
+const LOGO_SRC = "/trackflow-logo-mark.png";
+
+/** Three bars: the "Menu" button's face on the narrowest phones (its text stays for readers). */
+function MenuGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="hidden h-4 w-4 max-[379px]:block">
+      <path
+        d="M2.5 4h11M2.5 8h11M2.5 12h11"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function PersonGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 shrink-0 sm:hidden">
+      <circle cx="8" cy="5.5" r="2.75" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M2.75 14c.6-2.6 2.7-4.25 5.25-4.25s4.65 1.65 5.25 4.25"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) {
     return null;
@@ -75,16 +112,19 @@ const linkIdle =
 const linkActive = "bg-[color:var(--brand-primary)]/10 text-[color:var(--brand-primary)]";
 
 /**
- * The backoffice header: wordmark, the sections of `lib/navigation.ts` as disclosure menus,
- * live status and the account menu.
+ * The backoffice header: the company logo (back to the public website), the sections of
+ * `lib/navigation.ts` as disclosure menus, live status, the account menu, and the Backoffice
+ * wordmark in the right corner (to the backoffice home).
  *
  * Staff see Dashboard plus one menu per section they may open (Operations, Incidents &
  * support, Commercial, Insights, and Admin for admins). A customer account sees the support
- * assistant and its account menu only. The sign-in screens show the wordmark alone.
+ * assistant and its account menu only. The sign-in screens show the logo and the wordmark
+ * alone, so anyone there can go back to the website.
  *
  * One menu is open at a time. Escape closes it and returns focus to its button; a click
- * outside the header, or a navigation, closes it too. Below the `lg` breakpoint the sections
- * fold into a single "Menu" panel.
+ * outside the header, or a navigation, closes it too. Below the `xl` breakpoint the sections
+ * fold into a single "Menu" panel, and below `sm` the account button shows a glyph instead of
+ * the email, which moves into its menu.
  */
 export function BackofficeNavShell({ role, account, counts = {}, live }: BackofficeNavShellProps) {
   const pathname = usePathname();
@@ -202,83 +242,100 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
     >
       <nav
         aria-label="Backoffice"
-        className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-6 py-3 md:px-10"
+        className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-6 py-3 sm:gap-3 md:px-10"
       >
-        <Link href={signedIn ? homeFor(role) : LOGIN_PATH} onClick={close} className="flex shrink-0 flex-col">
-          <span className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
-            TrackFlow
-          </span>
-          <span className="text-base font-semibold leading-tight text-[color:var(--foreground)]">
-            Backoffice
-          </span>
-        </Link>
+        {/* A separate app: a plain anchor in the same tab, like "Main website" in the account menu. */}
+        <a
+          href={WEBSITE_URL}
+          onClick={close}
+          title="TrackFlow main website"
+          className="group shrink-0 rounded-[var(--radius-control)]"
+        >
+          <Image
+            src={LOGO_SRC}
+            alt="TrackFlow main website"
+            width={40}
+            height={40}
+            unoptimized
+            loading="eager"
+            className="h-9 w-9 rounded-[var(--radius-control)] bg-white ring-1 ring-[color:var(--border-soft)] transition-shadow group-hover:ring-2 group-hover:ring-[color:var(--brand-primary)]/40 sm:h-10 sm:w-10"
+          />
+        </a>
 
         {signedIn ? (
-          <>
-            <ul className="hidden flex-1 items-center gap-1 lg:flex">
-              {staff ? <li>{navLink(DASHBOARD_PATH, "Dashboard")}</li> : null}
-              {sections.map((section) => {
-                if (!staff) {
-                  // A customer has no sections to browse, only its few destinations.
-                  return section.links.map((link) => <li key={link.href}>{navLink(link.href, link.label)}</li>);
-                }
-                const isOpen = openId === section.id;
-                const holdsCurrent = section.links.some((link) => link.href === currentHref);
-                return (
-                  <li key={section.id} className="relative">
-                    <button
-                      type="button"
-                      id={`nav-button-${section.id}`}
-                      aria-expanded={isOpen}
-                      aria-controls={`nav-menu-${section.id}`}
-                      onClick={() => toggle(section.id)}
-                      className={`flex items-center gap-1.5 ${linkBase} ${
-                        holdsCurrent || isOpen ? linkActive : linkIdle
-                      }`}
+          <ul className="hidden flex-1 items-center gap-1 xl:flex">
+            {staff ? <li>{navLink(DASHBOARD_PATH, "Dashboard")}</li> : null}
+            {sections.map((section) => {
+              if (!staff) {
+                // A customer has no sections to browse, only its few destinations.
+                return section.links.map((link) => <li key={link.href}>{navLink(link.href, link.label)}</li>);
+              }
+              const isOpen = openId === section.id;
+              const holdsCurrent = section.links.some((link) => link.href === currentHref);
+              return (
+                <li key={section.id} className="relative">
+                  <button
+                    type="button"
+                    id={`nav-button-${section.id}`}
+                    aria-expanded={isOpen}
+                    aria-controls={`nav-menu-${section.id}`}
+                    onClick={() => toggle(section.id)}
+                    className={`flex items-center gap-1.5 ${linkBase} ${
+                      holdsCurrent || isOpen ? linkActive : linkIdle
+                    }`}
+                  >
+                    {section.label}
+                    <CountBadge count={sectionCount(section, counts)} />
+                    <Chevron open={isOpen} />
+                  </button>
+                  {isOpen ? (
+                    <div
+                      id={`nav-menu-${section.id}`}
+                      className="absolute left-0 top-full z-40 mt-2 w-80 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-2 shadow-[0_18px_50px_rgba(15,23,42,0.14)]"
                     >
-                      {section.label}
-                      <CountBadge count={sectionCount(section, counts)} />
-                      <Chevron open={isOpen} />
-                    </button>
-                    {isOpen ? (
-                      <div
-                        id={`nav-menu-${section.id}`}
-                        className="absolute left-0 top-full z-40 mt-2 w-80 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-2 shadow-[0_18px_50px_rgba(15,23,42,0.14)]"
-                      >
-                        <p className="px-3 pb-2 pt-1 text-xs text-slate-500">{section.description}</p>
-                        {sectionPanel(section)}
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+                      <p className="px-3 pb-2 pt-1 text-xs text-slate-500">{section.description}</p>
+                      {sectionPanel(section)}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
 
-            <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          {signedIn ? (
+            <>
               {live}
               {account ? (
-                <div className="relative">
+                // Below `sm` the menu hangs from the header, not the button: the button sits
+                // too far from the right edge there for a 16 rem menu to fit on screen.
+                <div className="min-w-0 max-sm:shrink-0 sm:relative">
                   <button
                     type="button"
                     id={`nav-button-${ACCOUNT_MENU}`}
                     aria-expanded={openId === ACCOUNT_MENU}
                     aria-controls={`nav-menu-${ACCOUNT_MENU}`}
                     onClick={() => toggle(ACCOUNT_MENU)}
-                    className={`flex max-w-[14rem] items-center gap-1.5 rounded-xl border border-[color:var(--border-soft)] px-3 py-2 text-sm font-semibold transition ${
+                    className={`flex min-w-0 max-w-[14rem] items-center gap-1.5 rounded-xl border border-[color:var(--border-soft)] px-2.5 py-2 text-sm font-semibold transition sm:px-3 ${
                       openId === ACCOUNT_MENU ? linkActive : linkIdle
                     }`}
                   >
                     <span className="sr-only">Account menu for </span>
-                    <span className="truncate font-mono text-xs">{account.email}</span>
+                    <PersonGlyph />
+                    <span className="truncate font-mono text-xs max-sm:sr-only">{account.email}</span>
                     <Chevron open={openId === ACCOUNT_MENU} />
                   </button>
                   {openId === ACCOUNT_MENU ? (
                     <div
                       id={`nav-menu-${ACCOUNT_MENU}`}
-                      className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-2 shadow-[0_18px_50px_rgba(15,23,42,0.14)]"
+                      className="absolute right-6 top-full z-40 mt-2 w-64 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface)] p-2 shadow-[0_18px_50px_rgba(15,23,42,0.14)] sm:right-0"
                     >
                       <p className="px-3 pb-2 pt-1 text-xs text-slate-500">
                         Signed in as {role === "admin" ? "an administrator" : staff ? "staff" : "a customer"}
+                        <span className="mt-0.5 block truncate font-mono text-[color:var(--foreground)] sm:hidden">
+                          {account.email}
+                        </span>
                       </p>
                       <ul className="space-y-0.5">
                         {ACCOUNT_LINKS.map((link) => (
@@ -327,21 +384,37 @@ export function BackofficeNavShell({ role, account, counts = {}, live }: Backoff
                 aria-expanded={openId === MOBILE_MENU}
                 aria-controls={`nav-menu-${MOBILE_MENU}`}
                 onClick={() => toggle(MOBILE_MENU)}
-                className={`${linkBase} border border-[color:var(--border-soft)] lg:hidden ${
+                className={`${linkBase} border border-[color:var(--border-soft)] xl:hidden ${
                   openId === MOBILE_MENU ? linkActive : linkIdle
                 }`}
               >
-                Menu
+                <span className="max-[379px]:sr-only">Menu</span>
+                <MenuGlyph />
               </button>
-            </div>
-          </>
-        ) : null}
+            </>
+          ) : null}
+
+          <Link
+            href={signedIn ? homeFor(role) : LOGIN_PATH}
+            onClick={close}
+            className={`flex shrink-0 flex-col items-end text-right ${
+              signedIn ? "ml-1 border-l border-[color:var(--border-soft)] pl-3" : ""
+            }`}
+          >
+            <span className="font-mono text-[0.65rem] uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
+              TrackFlow
+            </span>
+            <span className="text-base font-semibold leading-tight text-[color:var(--foreground)] max-[379px]:text-sm">
+              Backoffice
+            </span>
+          </Link>
+        </div>
       </nav>
 
       {signedIn && openId === MOBILE_MENU ? (
         <div
           id={`nav-menu-${MOBILE_MENU}`}
-          className="border-t border-[color:var(--border-soft)] px-6 py-4 lg:hidden"
+          className="border-t border-[color:var(--border-soft)] px-6 py-4 xl:hidden"
         >
           <div className="mx-auto grid max-w-6xl gap-4 sm:grid-cols-2">
             {staff ? <div>{navLink(DASHBOARD_PATH, "Dashboard")}</div> : null}

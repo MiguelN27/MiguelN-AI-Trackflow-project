@@ -8,8 +8,12 @@
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "postCreateCommand": "pip install --user uv && uv sync",
-  "forwardPorts": [8000, 8100],
+  // 3000 and 3001 are listed too: an auto-forwarded port is dropped when its
+  // server restarts, which leaves the browser on "failed to load page".
+  "forwardPorts": [3000, 3001, 8000, 8100],
   "portsAttributes": {
+    "3000": { "label": "TrackFlow website", "onAutoForward": "silent" },
+    "3001": { "label": "TrackFlow backoffice (staff)", "onAutoForward": "silent" },
     "8000": { "label": "TrackFlow API (Incidents Manager, inventory)", "onAutoForward": "silent" },
     "8100": { "label": "MCP server (make public for the Playground)", "onAutoForward": "notify" }
   },
