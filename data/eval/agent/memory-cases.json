@@ -228,6 +228,7 @@
           "conversation": "b",
           "message": "How does the cosmetics client want its monthly report?",
           "checks": {
+            "outcome": "answered",
             "recalled": 0,
             "active_memories": 0
           }

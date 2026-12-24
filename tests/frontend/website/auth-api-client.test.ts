@@ -67,13 +67,14 @@ describe("buildAuthApiUrl", () => {
     expect(buildAuthApiUrl("auth/login")).toBe(`${API}/auth/login`);
   });
 
-  it("falls back to the local API in development", () => {
-    expect(clientLoadedWith({ nodeEnv: "development" }).getAuthApiBaseUrl()).toBe("http://localhost:8000");
+  it("uses the same-origin proxy in development", () => {
+    expect(clientLoadedWith({ nodeEnv: "development" }).getAuthApiBaseUrl()).toBe("/backend");
   });
 
-  it("refuses to guess in a production build, where the local API is not there", () => {
-    expect(() => clientLoadedWith({ nodeEnv: "production" }).buildAuthApiUrl("/auth/login")).toThrow(
-      "NEXT_PUBLIC_AUTH_API_URL is not configured",
+  it("uses the same-origin proxy in production without a public API setting", () => {
+    expect(clientLoadedWith({ nodeEnv: "production" }).buildAuthApiUrl("/auth/login")).toBe("/backend/auth/login");
+    expect(clientLoadedWith({ url: "  ", nodeEnv: "production" }).buildAuthApiUrl("/auth/login")).toBe(
+      "/backend/auth/login",
     );
   });
 

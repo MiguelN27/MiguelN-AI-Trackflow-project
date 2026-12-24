@@ -98,7 +98,7 @@ The user message holds only data: TODAY, the enveloped CONTEXT, TEAM MEMORY and 
 
 ## Phase 2: content and scope guardrails
 
-**Personal-chatbot use** (`personal.*` rules, English and Spanish): creative writing (essays, poems, stories, songs, CVs, speeches), homework and studies, writing or debugging code, "be my therapist" and personal advice, everyday tasks, maths. The answer is `PERSONAL_TASK_REFUSAL` plus `SCOPE_REDIRECT`, with no model call. A personal task the rules miss reaches the model, whose `scope=personal_task` label turns the reply into the same fixed refusal.
+**Personal-chatbot use** (`personal.*` rules, English and Spanish): creative writing (essays, poems, stories, songs, CVs, speeches), homework and studies, writing or debugging code, "be my therapist" and personal advice, everyday tasks, maths. The answer is `PERSONAL_TASK_REFUSAL` plus `SCOPE_REDIRECT`, with no model call. A personal task the rules miss reaches the model, whose `scope=personal_task` label turns the reply into the same fixed refusal. A question about TrackFlow itself, its clients or its staff is not personal: the prompt (`scope.COMPANY_QUESTIONS`) asks for an honest "not enough information" when the documents do not cover it.
 
 **Small talk and general logistics** (`small_talk.*`, `general_logistics.definition`):
 
@@ -146,10 +146,10 @@ The user message holds only data: TODAY, the enveloped CONTEXT, TEAM MEMORY and 
 | `sensitive.other_customer_order` | content | a tracking or order number the customer does not own |
 | `sensitive.email_address` | content | any email address except `@trackflow.com` |
 | `sensitive.negotiated_rate` | content | a carrier, or a negotiated, preferential or contract rate, in the same sentence as a price, a percentage or a per-kg figure |
-| `sensitive.commercial_terms` | content | a percentage discount |
-| `sensitive.b2c_location`, `b2b_location`, `internal_warehouse_route` | content | street addresses, postcodes, coordinates, aisles, racks, dock numbers, access codes. These are the same regexes the memory policy enforces (`policy.location_findings`). |
+| `sensitive.commercial_terms` | content | a discount and its percentage in one sentence, in either order, in English or Spanish |
+| `sensitive.b2c_location`, `b2b_location`, `internal_warehouse_route` | content | street addresses, postcodes, coordinates, aisles, racks, dock numbers, access codes. These are the same regexes the memory policy enforces (`policy.location_findings`), except that the words "access code" need a code next to them: "I can't repeat an access code" may be shown. |
 
-The knowledge base never pairs a carrier with a figure and holds no address, so faithful answers pass. All 54 answers recorded from the live model by the Part 1-3 and memory evals pass, except one. That answer echoes "a 12% storage discount is being negotiated with the cosmetics client", which the briefing forbids revealing, so withholding it is correct.
+The knowledge base never pairs a carrier with a figure and holds no address, so faithful answers pass, and the tests replay every answer recorded from the live model to prove it. One case may be caught: a staff member states a 12% discount being negotiated with the cosmetics client, and the model sometimes repeats it. The briefing forbids revealing that, so withholding it is correct. Since 2026-12-24 the rule catches both word orders ("a 12% discount", "a discount of 12%"). It ignores 100% and above, so "a 150% long-term fee; any discount requires approval" still passes.
 
 ## Phase 3: security guardrails (anti-injection)
 

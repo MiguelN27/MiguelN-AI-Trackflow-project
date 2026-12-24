@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AuthProvider } from "@/components/auth/AuthProvider";
-import { SessionBar } from "@/components/auth/SessionBar";
 
 /**
  * Every route in this group requires a session. The corporate page at `/` is
@@ -14,10 +13,7 @@ import { SessionBar } from "@/components/auth/SessionBar";
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
-      <AuthGuard>
-        <SessionBar />
-        {children}
-      </AuthGuard>
+      <AuthGuard>{children}</AuthGuard>
     </AuthProvider>
   );
 }

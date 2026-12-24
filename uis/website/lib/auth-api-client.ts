@@ -10,11 +10,8 @@ import { handleUnauthorized, readToken } from "@/lib/auth-storage";
  */
 const configuredAuthApiUrl = process.env.NEXT_PUBLIC_AUTH_API_URL?.trim().replace(/\/+$/, "") ?? "";
 
-// The localhost default exists for development only. A production build with
-// the variable missing must fail loudly as a configuration error, not quietly
-// point every sign-in at a machine that is not there.
-const authApiBaseUrl =
-  configuredAuthApiUrl || (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
+// next.config.ts keeps the upstream address on the server in every environment.
+const authApiBaseUrl = configuredAuthApiUrl || "/backend";
 
 export function getAuthApiBaseUrl(): string {
   return authApiBaseUrl;
