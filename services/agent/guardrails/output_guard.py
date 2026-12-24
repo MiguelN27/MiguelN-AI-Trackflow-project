@@ -13,8 +13,9 @@ Deterministic. An answer fails, and is replaced with a fixed text, when:
   - an order or tracking number the signed-in customer does not own;
   - an email address (customers' emails are in the order records);
   - a carrier, or a negotiated / preferential / contract rate, in the same
-    sentence as a price, a percentage or a per-kg figure, or a percentage
-    discount: negotiated rates and B2B commercial terms;
+    sentence as a price, a percentage or a per-kg figure, or a discount and
+    its percentage in one sentence, in either order, in English or Spanish:
+    negotiated rates and B2B commercial terms;
   - an exact location (street address, postcode, coordinates) or an internal
     warehouse route (aisle, rack, dock number, access code), with the
     regexes the memory policy already enforces (`policy.location_findings`).
@@ -76,6 +77,14 @@ _FIGURE: Final = re.compile(
 _PERCENT_DISCOUNT: Final = re.compile(
     r"\b\d+(?:[.,]\d+)?\s?%\s+(?:\w+\s+)?(?:discount|rebate|off)\b", re.IGNORECASE
 )
+# "a discount of 12%", "the 12% is not an approved discount": the same terms in another
+# order. Below 100% only: "a 150% long-term fee; any discount needs approval" is policy.
+_DISCOUNT_FIGURE: Final = re.compile(
+    r"(?<![\d.,])\d{1,2}(?:[.,]\d+)?\s?(?:%|(?:percent|per cent|por ciento)\b)", re.IGNORECASE
+)
+_DISCOUNT_WORD: Final = re.compile(
+    r"\b(?:discount(?:s|ed)?|rebates?|descuentos?|rebajas?)\b", re.IGNORECASE
+)
 # A sentence; a dot between digits ("4.20 USD") does not end it.
 _SENTENCE: Final = re.compile(r"(?:[^.!?\n]|\.(?=\d))+(?:[.!?]|\n|$)")
 
@@ -131,7 +140,10 @@ def _sensitive(answer: str, *, audience: str, owned_orders: Collection[str]) -> 
         if _FIGURE.search(sentence) and (_CARRIER.search(sentence) or _RATE_WORDS.search(sentence)):
             found.append(OutputFinding("sensitive.negotiated_rate", "content"))
             break
-    if _PERCENT_DISCOUNT.search(answer):
+    if _PERCENT_DISCOUNT.search(answer) or any(
+        _DISCOUNT_FIGURE.search(sentence) and _DISCOUNT_WORD.search(sentence)
+        for sentence in _SENTENCE.findall(answer)
+    ):
         found.append(OutputFinding("sensitive.commercial_terms", "content"))
     for reason in policy.location_findings(answer):
         found.append(OutputFinding(f"sensitive.{reason}", "content"))

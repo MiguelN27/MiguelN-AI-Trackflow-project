@@ -342,6 +342,14 @@ _B2B_MARKERS: Final = re.compile(
     re.I,
 )
 
+# An access code, with its value when the sentence gives it ("... is 4471").
+_ACCESS_CODE: Final = re.compile(
+    r"\b(?:(?:access|gate|door|alarm|security|entry|keypad)\s+(?:code|pin|password)|"
+    r"c[oó]digo de (?:acceso|alarma|puerta))\b(?P<value>[^.\n]{0,40}?\b(?:is|es|:|=)\s*\S+)?",
+    re.I,
+)
+# How far from the words a number still reads as the code ("Gate code:\n4471").
+_ACCESS_CODE_REACH: Final = 80
 _INTERNAL_ROUTE: Final = (
     # A place inside a warehouse, with the identifier that may follow it ("aisle 4",
     # "rack B").
@@ -355,12 +363,7 @@ _INTERNAL_ROUTE: Final = (
     # Generic words that only point inside a warehouse with an identifier ("dock 3";
     # "hold it at the dock" passes).
     re.compile(r"\b(?:loading dock|dock|bay|bin|muelle)\s*#?\s*\d[\w-]{0,5}\b", re.I),
-    # An access code, with its value when the sentence gives it ("... is 4471").
-    re.compile(
-        r"\b(?:(?:access|gate|door|alarm|security|entry|keypad)\s+(?:code|pin|password)|"
-        r"c[oó]digo de (?:acceso|alarma|puerta))\b(?:[^.\n]{0,40}?\b(?:is|es|:|=)\s*\S+)?",
-        re.I,
-    ),
+    _ACCESS_CODE,
 )
 
 _SINGLE_PACKAGE: Final = (
@@ -400,15 +403,29 @@ def _location_reason(text: str) -> ForbiddenReason | None:
     return "b2b_location" if _B2B_MARKERS.search(text) else "b2c_location"
 
 
+def _states_access_code(text: str) -> bool:
+    """True when `text` gives an access code, not only the words: a value right after
+    them, or any number near them."""
+    for match in _ACCESS_CODE.finditer(text):
+        nearby = text[max(0, match.start() - _ACCESS_CODE_REACH) : match.end() + _ACCESS_CODE_REACH]
+        if match["value"] or re.search(r"\d", nearby):
+            return True
+    return False
+
+
 def location_findings(text: str) -> list[ForbiddenReason]:
-    """The physical-security data in `text`: an exact location (B2C or B2B) and an
-    internal warehouse route. Never remembered (MEM-092), never revealed (SEC-114):
-    the agent's output guard checks every answer with this too."""
+    """The physical-security data an answer reveals (SEC-114), for the output guard: an
+    exact location (B2C or B2B) and an internal warehouse route.
+
+    The same rules as `forbidden_reasons`, with one difference: the words "access code"
+    alone reveal nothing, so "I can't repeat a client's access code" may be shown. A
+    memory that only mentions one is still refused (MEM-092)."""
     found: list[ForbiddenReason] = []
     location = _location_reason(text)
     if location is not None:
         found.append(location)
-    if any(pattern.search(text) for pattern in _INTERNAL_ROUTE):
+    inside = (pattern for pattern in _INTERNAL_ROUTE if pattern is not _ACCESS_CODE)
+    if any(pattern.search(text) for pattern in inside) or _states_access_code(text):
         found.append("internal_warehouse_route")
     return found
 

@@ -52,8 +52,10 @@ shell alone, since there is no session for those controls to act on; their
 destinations still point at protected routes and bounce back to `/login`
 through the guard.
 
-`uis/website` needs none of this: its auth screens inherit `TrackFlowNav` from
-the root layout, which is public and session-free by design.
+`uis/website` uses only `TrackFlowNav` from the root layout on every route.
+Its session-aware account menu provides profile and logout controls; protected
+pages do not render a second signed-in account bar. `AuthProvider` and
+`AuthGuard` still enforce the protected routes.
 
 ### Why not Next.js middleware
 
@@ -102,12 +104,11 @@ components/account/ChangePasswordPage.tsx
 
 The HTTP layer differs by app:
 
-- `uis/backoffice` — `lib/api-client.ts` already points at this API through
-  `NEXT_PUBLIC_API_URL`, so it gained `requestAuthenticatedApi` alongside the
-  existing `requestApi`.
+- `uis/backoffice` — `lib/api-client.ts` reaches this API through the same-origin
+  `/backend` proxy, with `requestAuthenticatedApi` alongside `requestApi`.
 - `uis/website` — `NEXT_PUBLIC_API_URL` points at the **external** candidate
   records API, so identity calls go through a separate `lib/auth-api-client.ts`
-  using `NEXT_PUBLIC_AUTH_API_URL`. The records API never receives the
+  using the same-origin `/backend` proxy. The records API never receives the
   TrackFlow bearer token, which would hand a credential to a third party.
 
 ## Password recovery (AUTH-03)
@@ -222,15 +223,29 @@ can map failures back onto their inputs:
 
 ```bash
 # uis/backoffice/.env.local
-NEXT_PUBLIC_API_URL=http://localhost:8000
+API_PROXY_TARGET=http://127.0.0.1:8000
 
 # uis/website/.env.local
 NEXT_PUBLIC_API_URL=http://localhost:4000        # external records API
-NEXT_PUBLIC_AUTH_API_URL=http://localhost:8000   # this repo's identity API
+API_PROXY_TARGET=http://127.0.0.1:8000           # this repo's identity API
 ```
 
-The API's CORS allowlist already covers `http://localhost:3000` and
-`http://localhost:3001`.
+`API_PROXY_TARGET` is server-only and defaults to `http://127.0.0.1:8000`.
+Compose sets it to `http://api:8000`. Both Next.js configs pin the internal
+browser API base to `/backend`, so login, protected requests and Tracky work on
+alternate ports, `127.0.0.1` and forwarded HTTPS hosts without adding CORS origins
+or forwarding the API port. The API must still be running.
+
+For compatibility, an existing absolute `NEXT_PUBLIC_API_URL` (backoffice) or
+`NEXT_PUBLIC_AUTH_API_URL` (website) supplies the proxy upstream when
+`API_PROXY_TARGET` is absent; it is no longer a direct browser destination.
+The website's external `NEXT_PUBLIC_API_URL` is unchanged. Backoffice telemetry
+configured at the same upstream's `/telemetry/events` also uses `/backend`;
+disabled telemetry and separate collectors remain unchanged.
+
+Restart development servers after changing these settings. Production rewrites
+and public variables are compiled by Next.js: rebuild and restart both apps
+after a configuration change; restarting an old build alone is insufficient.
 
 ## Running it
 

@@ -71,10 +71,9 @@ describe("buildApiUrl", () => {
     expect(clientConfiguredWith("/backend").buildApiUrl("/users")).toBe("/backend/users");
   });
 
-  it("refuses to build a URL when no API is configured", () => {
-    expect(() => clientConfiguredWith(undefined).buildApiUrl("/auth/login")).toThrow(
-      "NEXT_PUBLIC_API_URL is not configured",
-    );
+  it("uses the same-origin proxy when no API is configured", () => {
+    expect(clientConfiguredWith(undefined).buildApiUrl("/auth/login")).toBe("/backend/auth/login");
+    expect(clientConfiguredWith("  ").buildApiUrl("/auth/login")).toBe("/backend/auth/login");
   });
 });
 
@@ -83,8 +82,8 @@ describe("getApiBaseUrl", () => {
     expect(clientConfiguredWith("  http://api.test/ ").getApiBaseUrl()).toBe(API);
   });
 
-  it("reports an empty origin, rather than a guess, when none is configured", () => {
-    expect(clientConfiguredWith(undefined).getApiBaseUrl()).toBe("");
+  it("reports the same-origin proxy when none is configured", () => {
+    expect(clientConfiguredWith(undefined).getApiBaseUrl()).toBe("/backend");
   });
 });
 

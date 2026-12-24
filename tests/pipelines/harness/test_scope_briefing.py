@@ -59,6 +59,15 @@ def test_the_system_prompt_declares_the_whole_domain():
         assert item in prompt
 
 
+def test_the_system_prompt_says_work_questions_are_not_personal_use():
+    """A TrackFlow question the documents do not cover gets an honest "not enough
+    information", not the refusal about essays and homework."""
+    prompt = respond.system_prompt()
+
+    assert scope.COMPANY_QUESTIONS in prompt
+    assert prompt.index(scope.FORBIDDEN_USE[-1]) < prompt.index(scope.COMPANY_QUESTIONS)
+
+
 def test_every_mandatory_test_case_of_the_briefing_is_in_the_corpus():
     section = BRIEFING.split("## 4.", 1)[1].split("## 5.", 1)[0]
     mandatory = re.findall(r"`\"(.+?)\"`", section)

@@ -730,6 +730,35 @@ def test_a_chat_turn_runs_in_the_session_its_owners_role_gives(chat, monkeypatch
     assert seen == [Session(audience, "cx@trackflow.com")]
 
 
+@pytest.mark.parametrize(
+    ("event", "field"),
+    [("user_message", "text"), ("interrupt_requested", "new_input")],
+)
+def test_chat_accepts_language_changes_on_the_same_socket(chat, monkeypatch, event, field):
+    seen = spy_sessions(monkeypatch)
+    _, token = chat.user("cx@trackflow.com")
+    session_id = chat.session(token)["session_id"]
+
+    with chat.open(session_id, token) as (ws, _):
+        for language in ("es", "en"):
+            chat.stream(SECOND_ANSWER)
+            ws.send_json(
+                {
+                    "event": event,
+                    "data": {
+                        "session_id": session_id,
+                        field: RETURNS_QUESTION,
+                        "language": language,
+                    },
+                }
+            )
+            frames = receive_until(ws, "generation_completed")
+            assert not [frame for frame in frames if frame["event"] == "error"]
+            assert frames[-1]["data"]["text"] == SECOND_ANSWER
+
+    assert [session.language for session in seen] == ["es", "en"]
+
+
 def test_an_admin_watching_a_customers_chat_does_not_make_it_a_staff_run(chat, monkeypatch):
     seen = spy_sessions(monkeypatch)
     _, token = chat.user("cx@trackflow.com")

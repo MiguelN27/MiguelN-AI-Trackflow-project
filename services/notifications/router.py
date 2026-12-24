@@ -70,6 +70,9 @@ async def stream_notifications(
         ping_message_factory=notifications.keep_alive,
         send_timeout=notifications.SEND_TIMEOUT_SECONDS,
         sep=notifications.SEP,
+        # `no-transform`: a compressing proxy in between (the dashboards' own `/backend` rewrite,
+        # Next's gzip) would otherwise hold every frame in its buffer, and the page never connects.
+        headers={"Cache-Control": "no-store, no-transform"},
         # The generator's own cleanup does this too; this covers a stream that never started.
         background=BackgroundTask(stream.close),
     )

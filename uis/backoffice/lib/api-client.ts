@@ -2,7 +2,7 @@ import { handleUnauthorized, readToken } from "@/lib/auth-storage";
 import { apiErrorClass, httpMethod, routeTemplate, statusClass } from "@/lib/telemetry-routes";
 import { CLIENT_APP, getTelemetrySessionId, newTelemetryRequestId, track } from "@/services/telemetry-service";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "") ?? "";
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "") || "/backend";
 
 export function getApiBaseUrl(): string {
   return apiBaseUrl;

@@ -98,7 +98,8 @@ def test_the_stream_is_text_event_stream_with_keep_alive_comment_frames(staff):
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
-    assert response.headers["cache-control"] == "no-store"
+    # `no-transform` keeps a compressing proxy (Next's gzip behind `/backend`) from buffering it.
+    assert response.headers["cache-control"] == "no-store, no-transform"
     assert response.headers["x-accel-buffering"] == "no"
     assert response.headers["connection"] == "keep-alive"
     keep_alives = [frame for frame in frames if frame.is_comment]

@@ -158,6 +158,8 @@ def test_routes_zones_and_plain_facts_are_not_flagged(text):
         ("Pickers should take aisle 4 then rack B to reach returns", "internal_warehouse_route"),
         ("Stage outbound pallets at dock 3 before noon", "internal_warehouse_route"),
         ("The gate code for the Zaragoza dock is 4471", "internal_warehouse_route"),
+        # Stricter than for answers (`location_findings`): the words are enough here.
+        ("The cosmetics client changed the gate code last week", "internal_warehouse_route"),
         # A single, non-repeating package incident.
         ("Where's the package with tracking XJ4471?", "single_package_incident"),
         ("Ticket TRF-000482 was resolved by reshipping", "single_package_incident"),

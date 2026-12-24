@@ -33,7 +33,7 @@ docker compose up --build
 | Flower | http://localhost:5555 | Queue monitoring: queued, running and finished tasks |
 | Qdrant | http://localhost:6333/dashboard | Vector store for the knowledge base (`trackflow_knowledge` collection, RAG) |
 
-Both Next.js apps run in the single `ui` container. Their `/backend/...` requests are rewritten server-side to the `api` service; browser code does not need to resolve Docker service names. The website's candidate-records API remains external and uses the browser-reachable `NEXT_PUBLIC_API_URL` from `.env`.
+Both Next.js apps run in the single `ui` container. Their `/backend/...` requests are rewritten server-side to the `api` service using `API_PROXY_TARGET=http://api:8000`; browser code does not need to resolve Docker service names. Outside Docker the proxy defaults to `http://127.0.0.1:8000`. Internal API requests stay on the page's origin even when using a different preview port or port forwarding. The website's candidate-records API remains external and uses the browser-reachable `NEXT_PUBLIC_API_URL` from `.env`.
 
 Since the OWASP Top 10 audit (2026-11-30, `docs/security/hardening.md`):
 - every published port is bound to `127.0.0.1`. The URLs above work from this machine and nothing else on the network reaches them; Docker publishes ports outside the host firewall, so this is the only thing keeping them private.

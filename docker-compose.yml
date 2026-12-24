@@ -45,6 +45,7 @@ services:
     environment:
       NEXT_PUBLIC_RECORDS_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL in the root .env}
       NEXT_PUBLIC_AUTH_API_URL: /backend
+      API_PROXY_TARGET: http://api:8000
     volumes:
       - ./uis/website:/workspace/website
       - ./uis/backoffice:/workspace/backoffice
