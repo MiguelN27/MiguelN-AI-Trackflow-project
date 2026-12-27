@@ -307,7 +307,10 @@ export function buildChatSocketUrl(sessionId: string): string {
   // A relative base (Compose serves the API under the page's own origin, as `/backend`)
   // resolves against the page; an absolute one ignores the second argument.
   const origin = typeof window !== "undefined" && window.location ? window.location.origin : undefined;
-  const url = new URL(buildApiUrl(CHAT_SOCKET_PATH), origin);
+  // On Vercel the page's `/backend` proxy may not carry WebSockets, so the chat goes
+  // straight to the API when its public address is set.
+  const direct = process.env.NEXT_PUBLIC_CHAT_API_URL?.trim().replace(/\/+$/, "");
+  const url = new URL(direct ? `${direct}${CHAT_SOCKET_PATH}` : buildApiUrl(CHAT_SOCKET_PATH), origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.searchParams.set("session_id", sessionId);
   return url.toString();
